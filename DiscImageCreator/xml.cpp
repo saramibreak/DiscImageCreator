@@ -29,8 +29,8 @@
 
 #define ZERO_BYTE_CHUNK 2352
 
-BOOL GetLastNonZeroPosition(
-	DWORD dwBytesPerSector,
+static BOOL GetLastNonZeroPosition(
+	UINT uiBytesPerSector,
 	UINT64 uiFileSize,
 	FILE* fp,
 	LPBYTE data,
@@ -45,13 +45,13 @@ BOOL GetLastNonZeroPosition(
 	INT nConsecutiveZeroCnt = 0;
 
 	for (UINT64 j = 1; j <= ui64SectorSizeAll; j++) {
-		fseek(fp, (LONG)(uiFileSize - dwBytesPerSector * j), SEEK_SET);
-		if (fread(data, sizeof(BYTE), dwBytesPerSector, fp) < dwBytesPerSector) {
-			OutputErrorString("Failed to read: read size %lu [F:%s][L:%d]\n", dwBytesPerSector, _T(__FUNCTION__), __LINE__);
+		fseek(fp, (LONG)(uiFileSize - uiBytesPerSector * j), SEEK_SET);
+		if (fread(data, sizeof(BYTE), uiBytesPerSector, fp) < uiBytesPerSector) {
+			OutputErrorString("Failed to read: read size %u [F:%s][L:%d]\n", uiBytesPerSector, _T(__FUNCTION__), __LINE__);
 			FcloseAndNull(fp);
 			return FALSE;
 		};
-		for (INT k = (INT)(dwBytesPerSector - 1); 0 <= k; k--) {
+		for (INT k = (INT)(uiBytesPerSector - 1); 0 <= k; k--) {
 			if (!bLastNonZeroRear) {
 				if (data[k] != 0) {
 					UINT ofs = UINT(k + 1);
@@ -96,9 +96,9 @@ BOOL GetLastNonZeroPosition(
 	return TRUE;
 }
 
-BOOL Get1stNonZeroPositionFront(
+static BOOL Get1stNonZeroPositionFront(
 	PEXT_ARG pExtArg,
-	DWORD dwBytesPerSector,
+	UINT uiBytesPerSector,
 	PHASH_CHUNK hash,
 	LPBOOL b1stNonZero,
 	UINT cnt,
@@ -109,7 +109,7 @@ BOOL Get1stNonZeroPositionFront(
 	BOOL bGetHash
 ) {
 	INT nRet = FALSE;
-	for (UINT k = 0; k < dwBytesPerSector; k++) {
+	for (UINT k = 0; k < uiBytesPerSector; k++) {
 		if (*b1stNonZero) {
 			if (data[k] == 0) {
 				++(*nConsecutiveZeroCnt);
@@ -123,7 +123,7 @@ BOOL Get1stNonZeroPositionFront(
 				UINT ofs = (k - (k % BYTE_SIZE_PER_SAMPLE));
 				*b1stNonZero = TRUE;
 				if (bGetHash) {
-					nRet = CalcHash(pExtArg, hash, data + ofs, (UINT)(dwBytesPerSector - ofs));
+					nRet = CalcHash(pExtArg, hash, data + ofs, uiBytesPerSector - ofs);
 					if (!nRet) {
 						return FALSE;
 					}
@@ -136,8 +136,8 @@ BOOL Get1stNonZeroPositionFront(
 	return TRUE;
 }
 
-BOOL Get1stNonZeroPositionRear(
-	DWORD dwBytesPerSector,
+static BOOL Get1stNonZeroPositionRear(
+	UINT uiBytesPerSector,
 	LPBOOL b1stNonZeroRear,
 	INT cnt,
 	LPBYTE data,
@@ -145,7 +145,7 @@ BOOL Get1stNonZeroPositionRear(
 	LPUINT ui1stNonZeroSectorRear,
 	LPUINT ui1stNonZeroSectorPosRear
 ) {
-	for (INT j = 0; j < (INT)dwBytesPerSector; j++) {
+	for (INT j = 0; j < (INT)uiBytesPerSector; j++) {
 		if (data[j] == 0) {
 			++(*nConsecutiveZeroCnt);
 		}
@@ -156,13 +156,13 @@ BOOL Get1stNonZeroPositionRear(
 		if (ZERO_BYTE_CHUNK <= *nConsecutiveZeroCnt) {
 			INT nTmpPos = j - *nConsecutiveZeroCnt;
 			INT nTmpSector = cnt;
-			UINT ofs = (UINT)nTmpPos;
 			if (nTmpPos < 0) {
-				ofs = (UINT)dwBytesPerSector + nTmpPos;
+				nTmpPos += (INT)uiBytesPerSector;
 				if (0 < cnt) {
 					nTmpSector--;
 				}
 			}
+			UINT ofs = (UINT)nTmpPos;
 			UINT mod = ofs % BYTE_SIZE_PER_SAMPLE;
 			if (mod == 0) {
 				*ui1stNonZeroSectorPosRear = ofs;
@@ -178,7 +178,7 @@ BOOL Get1stNonZeroPositionRear(
 	return TRUE;
 }
 
-BOOL OutputHash(
+static BOOL OutputHash(
 	PEXT_ARG pExtArg,
 #ifdef _WIN32
 	CComPtr<IXmlWriter> pWriter,
@@ -410,7 +410,7 @@ BOOL OutputHash(
 	return TRUE;
 }
 
-BOOL CalcAndGetHash(
+static BOOL CalcAndGetHash(
 #ifdef _WIN32
 	CComPtr<IXmlWriter> pWriter,
 #else
@@ -420,14 +420,14 @@ BOOL CalcAndGetHash(
 	PDEVICE pDevice,
 	PDISC pDisc,
 	_TCHAR* pszFullPath,
-	DWORD dwBytesPerSector,
+	UINT uiBytesPerSector,
 	LPCTSTR szExt,
 	UCHAR uiTrack,
 	UCHAR uiLastTrack,
 	SUB_DESYNC_TYPE bDesync,
 	PHASH pHash
 ) {
-	if (dwBytesPerSector == 0) {
+	if (uiBytesPerSector == 0) {
 		return FALSE;
 	}
 	HASH_CHUNK hash = {};
@@ -461,14 +461,14 @@ BOOL CalcAndGetHash(
 		}
 
 		hash.ui64FileSize = GetFileSize64(0, fp);
-		UINT64 ui64SectorSizeAll = hash.ui64FileSize / (UINT64)dwBytesPerSector;
+		UINT64 ui64SectorSizeAll = hash.ui64FileSize / (UINT64)uiBytesPerSector;
 
-		if (hash.ui64FileSize >= dwBytesPerSector) {
+		if (hash.ui64FileSize >= uiBytesPerSector) {
 			BYTE data[CD_RAW_SECTOR_SIZE] = {};
 			int nRet = TRUE;
 
 			if (!_tcsncmp(szExt, _T(".bin"), 4) && IsAudioOnlyDisc(pDisc)) {
-				GetLastNonZeroPosition(dwBytesPerSector, hash.ui64FileSize, fp, data, ui64SectorSizeAll
+				GetLastNonZeroPosition(uiBytesPerSector, hash.ui64FileSize, fp, data, ui64SectorSizeAll
 					, &uiLastNonZeroSectorRear, &uiLastNonZeroSectorPosRear, &uiLastNonZeroSectorFront, &uiLastNonZeroSectorPosFront);
 			}
 			CalcInit(pExtArg, &hash);
@@ -478,20 +478,20 @@ BOOL CalcAndGetHash(
 			INT nConsecutiveZeroCnt = 0;
 
 			for (UINT64 i = 0; i < ui64SectorSizeAll; i++) {
-				if (fread(data, sizeof(BYTE), dwBytesPerSector, fp) < dwBytesPerSector) {
-					OutputErrorString("Failed to read: read size %lu [F:%s][L:%d]\n", dwBytesPerSector, _T(__FUNCTION__), __LINE__);
+				if (fread(data, sizeof(BYTE), uiBytesPerSector, fp) < uiBytesPerSector) {
+					OutputErrorString("Failed to read: read size %u [F:%s][L:%d]\n", uiBytesPerSector, _T(__FUNCTION__), __LINE__);
 					return FALSE;
 				}
-				nRet = CalcHash(pExtArg, &hash, data, (UINT)dwBytesPerSector);
+				nRet = CalcHash(pExtArg, &hash, data, uiBytesPerSector);
 				if (!nRet) {
 					break;
 				}
 				if (!_tcsncmp(szExt, _T(".bin"), 4) && IsAudioOnlyDisc(pDisc)) {
 					if (!b1stNonZeroFront) {
-						Get1stNonZeroPositionFront(pExtArg, dwBytesPerSector, &hash, &b1stNonZeroFront, (UINT)i
+						Get1stNonZeroPositionFront(pExtArg, uiBytesPerSector, &hash, &b1stNonZeroFront, (UINT)i
 							, data, &nConsecutiveZeroCnt, &ui1stNonZeroSectorFront, &ui1stNonZeroSectorPosFront, FALSE);
 						if (b1stNonZeroFront && ui1stNonZeroSectorFront == 0) {
-							Get1stNonZeroPositionRear(dwBytesPerSector, &b1stNonZeroRear, (INT)i, data
+							Get1stNonZeroPositionRear(uiBytesPerSector, &b1stNonZeroRear, (INT)i, data
 								, &nConsecutiveZeroCnt, &ui1stNonZeroSectorRear, &ui1stNonZeroSectorPosRear);
 							if (ui1stNonZeroSectorRear == 0xffffffff && ui1stNonZeroSectorPosRear == 2352) {
 								ui1stNonZeroSectorRear = uiLastNonZeroSectorRear;
@@ -501,7 +501,7 @@ BOOL CalcAndGetHash(
 						}
 					}
 					else if (b1stNonZeroFront && !b1stNonZeroRear) {
-						Get1stNonZeroPositionRear(dwBytesPerSector, &b1stNonZeroRear, (INT)i, data
+						Get1stNonZeroPositionRear(uiBytesPerSector, &b1stNonZeroRear, (INT)i, data
 							, &nConsecutiveZeroCnt, &ui1stNonZeroSectorRear, &ui1stNonZeroSectorPosRear);
 					}
 				}
@@ -540,16 +540,16 @@ BOOL CalcAndGetHash(
 					return FALSE;
 				}
 				hashUni.ui64FileSize = GetFileSize64(0, fpUni);
-				ui64SectorSizeAllUni = hashUni.ui64FileSize / (UINT64)dwBytesPerSector;
+				ui64SectorSizeAllUni = hashUni.ui64FileSize / (UINT64)uiBytesPerSector;
 
-				GetLastNonZeroPosition(dwBytesPerSector, hashUni.ui64FileSize, fpUni, data, ui64SectorSizeAllUni
+				GetLastNonZeroPosition(uiBytesPerSector, hashUni.ui64FileSize, fpUni, data, ui64SectorSizeAllUni
 					, &uiLastNonZeroSectorRear, &uiLastNonZeroSectorPosRear, &uiLastNonZeroSectorFront, &uiLastNonZeroSectorPosFront);
 				CalcInit(pExtArg, &hashUni);
 
 				b1stNonZeroRear = FALSE;
 				for (UINT64 j = 0; j < ui64SectorSizeAllUni; j++) {
-					if (fread(data, sizeof(BYTE), dwBytesPerSector, fpUni) < dwBytesPerSector) {
-						OutputErrorString("Failed to read: read size %lu [F:%s][L:%d]\n", dwBytesPerSector, _T(__FUNCTION__), __LINE__);
+					if (fread(data, sizeof(BYTE), uiBytesPerSector, fpUni) < uiBytesPerSector) {
+						OutputErrorString("Failed to read: read size %u [F:%s][L:%d]\n", uiBytesPerSector, _T(__FUNCTION__), __LINE__);
 						FcloseAndNull(fpUni);
 						return FALSE;
 					};
@@ -560,7 +560,7 @@ BOOL CalcAndGetHash(
 							break;
 						}
 						else {
-							nRet = CalcHash(pExtArg, &hashUni, data, (UINT)dwBytesPerSector);
+							nRet = CalcHash(pExtArg, &hashUni, data, uiBytesPerSector);
 							if (!nRet) {
 								FcloseAndNull(fpUni);
 								break;
@@ -568,7 +568,7 @@ BOOL CalcAndGetHash(
 						}
 					}
 					else {
-						Get1stNonZeroPositionFront(pExtArg, dwBytesPerSector, &hashUni, &b1stNonZeroRear
+						Get1stNonZeroPositionFront(pExtArg, uiBytesPerSector, &hashUni, &b1stNonZeroRear
 							, (UINT)j, data, &nConsecutiveZeroCnt, &ui1stNonZeroSectorRear, &ui1stNonZeroSectorPosRear, TRUE);
 					}
 				}
@@ -614,7 +614,7 @@ BOOL CalcAndGetHash(
 	return TRUE;
 }
 
-BOOL OutputRomElement(
+static BOOL OutputRomElement(
 #ifdef _WIN32
 	CComPtr<IXmlWriter> pWriter,
 	CComPtr<IXmlWriter> pWriterSuppl,
@@ -631,7 +631,7 @@ BOOL OutputRomElement(
 	PHASH pHash
 ) {
 	if (*pExecType == fd || *pExecType == disk) {
-		if (!CalcAndGetHash(pWriter, pExtArg, pDevice, pDisc, pszFullPath, pDisc->dwBytesPerSector, _T(".bin"), 1, 1, SUB_DESYNC_TYPE::NoDesync, pHash)) {
+		if (!CalcAndGetHash(pWriter, pExtArg, pDevice, pDisc, pszFullPath, pDisc->uiBytesPerSector, _T(".bin"), 1, 1, SUB_DESYNC_TYPE::NoDesync, pHash)) {
 			return FALSE;
 		}
 	}
@@ -702,7 +702,7 @@ BOOL OutputRomElement(
 	return TRUE;
 }
 
-BOOL XmlWriterInit(
+static BOOL XmlWriterInit(
 #ifdef _WIN32
 	CComPtr<IXmlWriter> pWriter,
 	CComPtr<IStream> pWriteStream
@@ -742,7 +742,7 @@ BOOL XmlWriterInit(
 	return TRUE;
 }
 
-BOOL XmlWriteStartElementForGamename(
+static BOOL XmlWriteStartElementForGamename(
 #ifdef _WIN32
 	CComPtr<IXmlWriter> pWriter,
 	LPCWSTR pwszLocalName,
@@ -778,7 +778,7 @@ BOOL XmlWriteStartElementForGamename(
 	return TRUE;
 }
 
-BOOL XmlWriteStartElementForOthername(
+static BOOL XmlWriteStartElementForOthername(
 #ifdef _WIN32
 	CComPtr<IXmlWriter> pWriter,
 	LPCWSTR pwszLocalName
@@ -812,7 +812,7 @@ BOOL XmlWriteStartElementForOthername(
 	return TRUE;
 }
 
-BOOL XmlWriteString(
+static BOOL XmlWriteString(
 #ifdef _WIN32
 	CComPtr<IXmlWriter> pWriter,
 	LPCWSTR pwszLocalName,

@@ -1,6 +1,9 @@
 #if defined(__linux__)
-#include "defineForLinux.h"
+#include "winCompat.h"
 #endif
+#include <stdint.h>
+#include <iconv.h>
+#include <langinfo.h>
 
 int Beep(int fz, int time)
 {
@@ -55,7 +58,8 @@ static size_t build_temp_path_narrow(char *buf, size_t bufSize)
     return pos;
 }
 
-DWORD GetTempPathA(DWORD nBufferLength, char *lpBuffer)
+#ifndef _UNICODE
+static DWORD GetTempPathA(DWORD nBufferLength, char *lpBuffer)
 {
     char tmpBuf[PATH_MAX];
     size_t len = build_temp_path_narrow(tmpBuf, sizeof(tmpBuf));
@@ -80,7 +84,8 @@ DWORD GetTempPathA(DWORD nBufferLength, char *lpBuffer)
     return (DWORD)len;
 }
 
-DWORD GetTempPathW(DWORD nBufferLength, wchar_t *lpBuffer)
+#else
+static DWORD GetTempPathW(DWORD nBufferLength, wchar_t *lpBuffer)
 {
     char tmpBuf[PATH_MAX];
     size_t lenNarrow = build_temp_path_narrow(tmpBuf, sizeof(tmpBuf));
@@ -116,6 +121,8 @@ DWORD GetTempPathW(DWORD nBufferLength, wchar_t *lpBuffer)
     return (DWORD)written;
 }
 
+#endif
+
 DWORD GetTempPath(DWORD nBufferLength, LPTSTR lpBuffer)
 {
 #ifdef _UNICODE
@@ -139,9 +146,9 @@ DWORD GetTempPath(DWORD nBufferLength, LPTSTR lpBuffer)
 void _splitpath(const char* Path, char* Drive, char* Directory, char* Filename, char* Extension)
 {
 	const char* CopyOfPath = Path;
-	int Counter = 0;
-	int Last = 0;
-	int Rest = 0;
+	size_t Counter = 0;
+	size_t Last = 0;
+	size_t Rest = 0;
 
 	// no drives available in linux .
 	// extensions are not common in linux
@@ -151,6 +158,7 @@ void _splitpath(const char* Path, char* Drive, char* Directory, char* Filename, 
 			strncpy(Drive, Path, 1);
 			CopyOfPath++;
 			Counter++;
+			Last = Counter;
 		}
 		else {
 			Drive = NULL;
@@ -178,10 +186,12 @@ void _splitpath(const char* Path, char* Drive, char* Directory, char* Filename, 
 		// directory is the first part of the path until the
 		// last slash appears
 		if (Drive) {
-			strncpy(Directory, Path + 1, Last - 1);
+			memcpy(Directory, Path + 1, Last - 1);
+			Directory[Last - 1] = '\0';
 		}
 		else {
-			strncpy(Directory, Path, Last);
+			memcpy(Directory, Path, Last);
+			Directory[Last] = '\0';
 		}
 		// strncpy doesnt add a '\0'
 		Directory[Last] = '\0';
@@ -532,7 +542,7 @@ int CopyFile(const char* srcFile, const char* dstFile, int flag)
 	return MoveFileEx(srcFile, dstFile, flag);
 }
 
-int _fseeki64(FILE* fp, ULONGLONG ofs, int origin)
+int _fseeki64(FILE* fp, LONGLONG ofs, int origin)
 {
 	return fseeko(fp, ofs, origin);
 }
@@ -557,6 +567,84 @@ int GetModuleFileName(void* a, char* path, unsigned long size)
 	return TRUE;
 }
 
+// Only the code pages required by DIC are supported here. ACP follows the
+// active Unix locale; CP932 and UTF-8 are independent of it.
+static const char* DicCodePageName(UINT codePage)
+{
+	switch (codePage) {
+	case CP_ACP:
+	case CP_THREAD_ACP:
+		return nl_langinfo(CODESET);
+	case CP_UTF8:
+		return "UTF-8";
+	case 932:
+		return "CP932";
+	default:
+		errno = EINVAL;
+		return NULL;
+	}
+}
+
+// The Unix compatibility WCHAR is native wchar_t (32 bits on our targets).
+static const char* DicWideEncoding()
+{
+	static_assert(sizeof(WCHAR) == 4, "Native 32-bit WCHAR required");
+	const UINT16 marker = 1;
+	return *(const BYTE*)&marker == 1 ? "UTF-32LE" : "UTF-32BE";
+}
+
+// Convert exactly inputBytes bytes. Query mode uses a fixed scratch buffer.
+// The return value counts output bytes, including any input NUL converted.
+static size_t DicIconvConvert(const char* to, const char* from,
+	const void* input, size_t inputBytes, void* output, size_t outputBytes)
+{
+	if (!to || !from) {
+		return (size_t)-1;
+	}
+	iconv_t cd = iconv_open(to, from);
+	if (cd == (iconv_t)-1) {
+		return (size_t)-1;
+	}
+	char* in = const_cast<char*>(static_cast<const char*>(input));
+	size_t inLeft = inputBytes;
+	char scratch[256];
+	char* dst = static_cast<char*>(output);
+	size_t left = outputBytes;
+	size_t total = 0;
+	BOOL flush = FALSE;
+	for (;;) {
+		if (!output) {
+			dst = scratch;
+			left = sizeof(scratch);
+		}
+		const size_t before = left;
+		size_t ret = flush ? iconv(cd, NULL, NULL, &dst, &left) :
+			iconv(cd, &in, &inLeft, &dst, &left);
+		const size_t produced = before - left;
+		if (produced > SIZE_MAX - total) {
+			errno = EOVERFLOW;
+			total = (size_t)-1;
+			break;
+		}
+		total += produced;
+		if (ret == (size_t)-1) {
+			if (!output && errno == E2BIG && produced != 0) {
+				continue;
+			}
+			total = (size_t)-1;
+			break;
+		}
+		if (flush) {
+			break;
+		}
+		flush = TRUE;
+	}
+	const int savedErrno = errno;
+	iconv_close(cd);
+	errno = savedErrno;
+	return total;
+}
+
 int WideCharToMultiByte(
 	UINT CodePage,
 	DWORD dwFlags,
@@ -567,16 +655,28 @@ int WideCharToMultiByte(
 	LPCSTR lpDefaultChar,
 	LPBOOL lpUsedDefaultChar)
 {
-	UNREFERENCED_PARAMETER(CodePage);
-	UNREFERENCED_PARAMETER(dwFlags);
-	UNREFERENCED_PARAMETER(cchMultiByte);
-	UNREFERENCED_PARAMETER(lpDefaultChar);
-	UNREFERENCED_PARAMETER(lpUsedDefaultChar);
-	size_t ret = wcstombs(lpMultiByteStr, lpWideCharStr, cchWideChar);
-	if (ret == (size_t)-1) {
+	if (lpUsedDefaultChar) {
+		*lpUsedDefaultChar = FALSE;
+	}
+	// No Windows best-fit/default-character substitution is emulated.
+	if (!lpWideCharStr || cchWideChar == 0 || cchWideChar < -1 ||
+		cchMultiByte < 0 || (cchMultiByte > 0 && !lpMultiByteStr) ||
+		dwFlags != 0 || lpDefaultChar) {
+		errno = EINVAL;
 		return 0;
 	}
-	return cchWideChar;
+	const size_t count = cchWideChar == -1 ? wcslen(lpWideCharStr) + 1U : (size_t)cchWideChar;
+	if (count > SIZE_MAX / sizeof(WCHAR)) {
+		errno = EOVERFLOW;
+		return 0;
+	}
+	const size_t ret = DicIconvConvert(DicCodePageName(CodePage), DicWideEncoding(),
+		lpWideCharStr, count * sizeof(WCHAR), cchMultiByte == 0 ? NULL : lpMultiByteStr,
+		(size_t)cchMultiByte);
+	if (ret == (size_t)-1 || ret > (size_t)INT_MAX) {
+		return 0;
+	}
+	return (int)ret;
 }
 
 int MultiByteToWideChar(
@@ -587,14 +687,24 @@ int MultiByteToWideChar(
 	LPWSTR lpWideCharStr,
 	int cchWideChar)
 {
-	UNREFERENCED_PARAMETER(CodePage);
-	UNREFERENCED_PARAMETER(dwFlags);
-	UNREFERENCED_PARAMETER(cchWideChar);
-	size_t ret = mbstowcs(lpWideCharStr, lpMultiByteStr, cchMultiByte);
-	if (ret == (size_t)-1) {
+	if (!lpMultiByteStr || cchMultiByte == 0 || cchMultiByte < -1 ||
+		cchWideChar < 0 || (cchWideChar > 0 && !lpWideCharStr) || dwFlags != 0) {
+		errno = EINVAL;
 		return 0;
 	}
-	return cchMultiByte;
+	const size_t count = cchMultiByte == -1 ? strlen(lpMultiByteStr) + 1U : (size_t)cchMultiByte;
+	if ((size_t)cchWideChar > SIZE_MAX / sizeof(WCHAR)) {
+		errno = EOVERFLOW;
+		return 0;
+	}
+	const size_t ret = DicIconvConvert(DicWideEncoding(), DicCodePageName(CodePage),
+		lpMultiByteStr, count, cchWideChar == 0 ? NULL : lpWideCharStr,
+		(size_t)cchWideChar * sizeof(WCHAR));
+	if (ret == (size_t)-1 || ret % sizeof(WCHAR) != 0 ||
+		ret / sizeof(WCHAR) > (size_t)INT_MAX) {
+		return 0;
+	}
+	return (int)(ret / sizeof(WCHAR));
 }
 
 void SetLastError(int errcode)
@@ -641,10 +751,20 @@ int DeviceIoControl(int fd, unsigned long ioCtlCode, void* inbuf, unsigned long 
 int ReadFile(int fd, void* inbuf, unsigned long size, unsigned long* d, void* e)
 {
 	UNREFERENCED_PARAMETER(e);
-	int ret = 0;
-	*d = read(fd, inbuf, size);
-	ret = ret != -1 ? TRUE : FALSE;
-	return ret;
+
+	if (d) {
+		*d = 0;
+	}
+
+	ssize_t ret = read(fd, inbuf, size);
+	if (ret == -1) {
+		return FALSE;
+	}
+
+	if (d) {
+		*d = (unsigned long)ret;
+	}
+	return TRUE;
 }
 
 off_t SetFilePointer(int fd, off_t pos, void* a, int origin)
@@ -1158,7 +1278,7 @@ BOOL SetFileAttributesA(const char* lpFileName, DWORD dwFileAttributes)
 	mode_t mode = st.st_mode;
 
 	if (dwFileAttributes & FILE_ATTRIBUTE_READONLY) {
-		mode &= ~(S_IWUSR | S_IWGRP | S_IWOTH);
+		mode &= ~(mode_t)(S_IWUSR | S_IWGRP | S_IWOTH);
 	}
 	else {
 		mode |= S_IWUSR;

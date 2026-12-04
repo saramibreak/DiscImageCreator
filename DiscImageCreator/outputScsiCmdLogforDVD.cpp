@@ -16,6 +16,7 @@
 #include "struct.h"
 #include "output.h"
 #include "outputScsiCmdLogforCD.h"
+#include "outputScsiCmdLogforDVD.h"
 #include "_external/abgx360.h"
 
 VOID OutputDVDHeader(
@@ -72,7 +73,7 @@ VOID OutputDVDHeader(
 	OutputRawReadableLog("EDC[%08x]\n", edc);
 }
 
-VOID OutputDVDRamLayerDescriptor(
+static VOID OutputDVDRamLayerDescriptor(
 	PDISC pDisc,
 	LPBYTE lpBuf
 ) {
@@ -299,7 +300,7 @@ VOID OutputDVDRamLayerDescriptor(
 	}
 }
 
-VOID OutputDVDMinusRLayerDescriptor(
+static VOID OutputDVDMinusRLayerDescriptor(
 	LPBYTE lpBuf
 ) {
 	if ((lpBuf[0] & 0x0f) == 1 || (lpBuf[0] & 0x0f) == 2) { // ECMA-279, ECMA-338
@@ -391,7 +392,7 @@ VOID OutputDVDMinusRLayerDescriptor(
 	}
 }
 
-VOID OutputDVDPlusRLayerDescriptor(
+static VOID OutputDVDPlusRLayerDescriptor(
 	LPBYTE lpBuf
 ) {
 	// ECMA-349
@@ -487,7 +488,7 @@ VOID OutputDVDPlusRLayerDescriptor(
 VOID OutputDVDLayerDescriptor(
 	PDISC pDisc,
 	PDVD_FULL_LAYER_DESCRIPTOR dvdLayer,
-	LPDWORD lpdwSectorLength,
+	LPUINT lpuiSectorLength,
 	UCHAR layerNumber,
 	LOG_TYPE type
 ) {
@@ -527,23 +528,23 @@ VOID OutputDVDLayerDescriptor(
 		_T("Reserved"), _T("Reserved"), _T("Reserved"), _T("Reserved")
 	};
 #ifdef _WIN32
-	DWORD dwStartingDataSector = dvdLayer->commonHeader.StartingDataSector;
-	DWORD dwEndDataSector = dvdLayer->commonHeader.EndDataSector;
-	DWORD dwEndLayerZeroSector = dvdLayer->commonHeader.EndLayerZeroSector;
-	REVERSE_LONG(&dwStartingDataSector);
-	REVERSE_LONG(&dwEndDataSector);
-	REVERSE_LONG(&dwEndLayerZeroSector);
+	UINT uiStartingDataSector = dvdLayer->commonHeader.StartingDataSector;
+	UINT uiEndDataSector = dvdLayer->commonHeader.EndDataSector;
+	UINT uiEndLayerZeroSector = dvdLayer->commonHeader.EndLayerZeroSector;
+	REVERSE_LONG(&uiStartingDataSector);
+	REVERSE_LONG(&uiEndDataSector);
+	REVERSE_LONG(&uiEndLayerZeroSector);
 #else
 	LPBYTE buf = (LPBYTE)dvdLayer;
-	DWORD dwStartingDataSector = MAKEUINT(MAKEWORD(buf[7], buf[6]), MAKEWORD(buf[5], 0));
-	DWORD dwEndDataSector = MAKEUINT(MAKEWORD(buf[11], buf[10]), MAKEWORD(buf[9], 0));
-	DWORD dwEndLayerZeroSector = MAKEUINT(MAKEWORD(buf[15], buf[14]), MAKEWORD(buf[13], 0));
+	UINT uiStartingDataSector = MAKEUINT(MAKEWORD(buf[7], buf[6]), MAKEWORD(buf[5], 0));
+	UINT uiEndDataSector = MAKEUINT(MAKEWORD(buf[11], buf[10]), MAKEWORD(buf[9], 0));
+	UINT uiEndLayerZeroSector = MAKEUINT(MAKEWORD(buf[15], buf[14]), MAKEWORD(buf[13], 0));
 #endif
-	if (pDisc->DVD.dwDVDStartPsn == 0) {
-		pDisc->DVD.dwDVDStartPsn = dwStartingDataSector;
+	if (pDisc->DVD.uiDVDStartPsn == 0) {
+		pDisc->DVD.uiDVDStartPsn = uiStartingDataSector;
 	}
 	else {
-		pDisc->DVD.dwXboxStartPsn = dwStartingDataSector;
+		pDisc->DVD.uiXboxStartPsn = uiStartingDataSector;
 	}
 
 	OutputLog(type,
@@ -557,9 +558,9 @@ VOID OutputDVDLayerDescriptor(
 		"\t    NumberOfLayers: %s\n"
 		"\t      TrackDensity: %s\n"
 		"\t     LinearDensity: %s\n"
-		"\tStartingDataSector: %7lu (%#lx)\n"
-		"\t     EndDataSector: %7lu (%#lx)\n"
-		"\tEndLayerZeroSector: %7lu (%#lx)\n"
+		"\tStartingDataSector: %7u (%#x)\n"
+		"\t     EndDataSector: %7u (%#x)\n"
+		"\tEndLayerZeroSector: %7u (%#x)\n"
 		"\t           BCAFlag: %s\n"
 		"\t     MediaSpecific: \n"
 		, dvdLayer->commonHeader.BookVersion
@@ -571,9 +572,9 @@ VOID OutputDVDLayerDescriptor(
 		, dvdLayer->commonHeader.NumberOfLayers == 0 ? _T("Single Layer") : _T("Double Layer")
 		, lpTrackDensity[dvdLayer->commonHeader.TrackDensity]
 		, lpLinearDensity[dvdLayer->commonHeader.LinearDensity]
-		, dwStartingDataSector, dwStartingDataSector
-		, dwEndDataSector, dwEndDataSector
-		, dwEndLayerZeroSector, dwEndLayerZeroSector
+		, uiStartingDataSector, uiStartingDataSector
+		, uiEndDataSector, uiEndDataSector
+		, uiEndLayerZeroSector, uiEndLayerZeroSector
 		, dvdLayer->commonHeader.BCAFlag == 0 ? _T("No") : _T("Exist")
 	);
 	pDisc->DVD.ucBca = dvdLayer->commonHeader.BCAFlag;
@@ -581,51 +582,51 @@ VOID OutputDVDLayerDescriptor(
 	OutputMainChannel(type, dvdLayer->MediaSpecific, NULL, 0, sizeof(dvdLayer->MediaSpecific));
 
 	if (dvdLayer->commonHeader.TrackPath) {
-		DWORD dwEndLayerZeroSectorLen = dwEndLayerZeroSector - dwStartingDataSector + 1;
-		DWORD dwEndLayerOneSectorLen = dwEndLayerZeroSector - (~dwEndDataSector & 0xffffff) + 1;
-		*lpdwSectorLength = dwEndLayerZeroSectorLen + dwEndLayerOneSectorLen;
+		UINT uiEndLayerZeroSectorLen = uiEndLayerZeroSector - uiStartingDataSector + 1;
+		UINT uiEndLayerOneSectorLen = uiEndLayerZeroSector - (~uiEndDataSector & 0xffffff) + 1;
+		*lpuiSectorLength = uiEndLayerZeroSectorLen + uiEndLayerOneSectorLen;
 		OutputLog(type, OUTPUT_DHYPHEN_PLUS_STR("SectorLength")
-			"\t LayerZeroSector: %7lu (%#lx)\n"
-			"\t+ LayerOneSector: %7lu (%#lx)\n"
+			"\t LayerZeroSector: %7u (%#x)\n"
+			"\t+ LayerOneSector: %7u (%#x)\n"
 			"\t------------------------------------\n"
-			"\t  LayerAllSector: %7lu (%#lx)\n"
-			, dwEndLayerZeroSectorLen, dwEndLayerZeroSectorLen
-			, dwEndLayerOneSectorLen, dwEndLayerOneSectorLen
-			, *lpdwSectorLength, *lpdwSectorLength);
+			"\t  LayerAllSector: %7u (%#x)\n"
+			, uiEndLayerZeroSectorLen, uiEndLayerZeroSectorLen
+			, uiEndLayerOneSectorLen, uiEndLayerOneSectorLen
+			, *lpuiSectorLength, *lpuiSectorLength);
 
-		if (pDisc->DVD.dwLayer0SectorLength == 0) {
-			pDisc->DVD.dwLayer0SectorLength = dwEndLayerZeroSectorLen;
+		if (pDisc->DVD.uiLayer0SectorLength == 0) {
+			pDisc->DVD.uiLayer0SectorLength = uiEndLayerZeroSectorLen;
 		}
 		else {
-			pDisc->DVD.dwXboxLayer0SectorLength = dwEndLayerZeroSectorLen;
+			pDisc->DVD.uiXboxLayer0SectorLength = uiEndLayerZeroSectorLen;
 		}
-		if (pDisc->DVD.dwLayer1SectorLength == 0) {
-			pDisc->DVD.dwLayer1SectorLength = dwEndLayerOneSectorLen;
+		if (pDisc->DVD.uiLayer1SectorLength == 0) {
+			pDisc->DVD.uiLayer1SectorLength = uiEndLayerOneSectorLen;
 		}
 		else {
-			pDisc->DVD.dwXboxLayer1SectorLength = dwEndLayerOneSectorLen;
+			pDisc->DVD.uiXboxLayer1SectorLength = uiEndLayerOneSectorLen;
 		}
 	}
 	else {
 		if (layerNumber == 0) {
-			*lpdwSectorLength = dwEndDataSector - dwStartingDataSector + 1;
-			pDisc->DVD.dwLayer0SectorLength = *lpdwSectorLength;
+			*lpuiSectorLength = uiEndDataSector - uiStartingDataSector + 1;
+			pDisc->DVD.uiLayer0SectorLength = *lpuiSectorLength;
 			OutputLog(type,
 				OUTPUT_DHYPHEN_PLUS_STR("SectorLength")
-				"\tLayerZeroSector: %7lu (%#lx)\n"
-				, *lpdwSectorLength, *lpdwSectorLength);
+				"\tLayerZeroSector: %7u (%#x)\n"
+				, *lpuiSectorLength, *lpuiSectorLength);
 		}
 		else if (layerNumber == 1) {
-			*lpdwSectorLength = dwEndDataSector - dwStartingDataSector + 1;
+			*lpuiSectorLength = uiEndDataSector - uiStartingDataSector + 1;
 			OutputLog(type,
 				OUTPUT_DHYPHEN_PLUS_STR("SectorLength")
-				"\tLayerOneSector: %7lu (%#lx)\n"
-				, *lpdwSectorLength, *lpdwSectorLength);
+				"\tLayerOneSector: %7u (%#x)\n"
+				, *lpuiSectorLength, *lpuiSectorLength);
 		}
 	}
 }
 
-VOID OutputDVDRegion(
+static VOID OutputDVDRegion(
 	UCHAR ucRMI,
 	UCHAR ucFlag,
 	CONST _TCHAR* region,
@@ -684,7 +685,7 @@ VOID OutputDVDCopyrightDescriptor(
 	OutputLog(type, "\n");
 }
 
-VOID OutputDVDDiskKeyDescriptor(
+static VOID OutputDVDDiskKeyDescriptor(
 	PDVD_DISK_KEY_DESCRIPTOR dvdDiskKey
 ) {
 	OutputMainChannel(fileDisc, dvdDiskKey->DiskKeyData, _T("DiskKeyData"), 0, sizeof(dvdDiskKey->DiskKeyData));
@@ -764,7 +765,7 @@ VOID OutputDVDManufacturerDescriptor(
 	}
 }
 
-VOID OutputDVDMediaId(
+static VOID OutputDVDMediaId(
 	LPBYTE lpFormat
 ) {
 	OutputDiscLog(OUTPUT_DHYPHEN_PLUS_STR("MediaID")
@@ -780,7 +781,7 @@ VOID OutputDVDMediaId(
 	OutputDiscLog(" -> it seems it's always random\n");
 }
 
-VOID OutputDVDMediaKeyBlock(
+static VOID OutputDVDMediaKeyBlock(
 	LPBYTE lpFormat,
 	WORD wFormatLength
 ) {
@@ -799,7 +800,7 @@ VOID OutputDVDMediaKeyBlock(
 	OutputMainChannel(fileDisc, lpFormat + 16, NULL, 0, (UINT)(wFormatLength  - 16));
 }
 
-VOID OutputDiscDefinitionStructure(
+static VOID OutputDiscDefinitionStructure(
 	UCHAR version,
 	LPBYTE lpFormat
 ) {
@@ -847,7 +848,7 @@ VOID OutputDiscDefinitionStructure(
 	}
 }
 
-VOID OutputDVDRamMediumStatus(
+static VOID OutputDVDRamMediumStatus(
 	PDVD_RAM_MEDIUM_STATUS dvdRamMeium
 ) {
 	OutputDiscLog(
@@ -868,7 +869,7 @@ VOID OutputDVDRamMediumStatus(
 		, BOOLEAN_TO_STRING_YES_NO(dvdRamMeium->MediaSpecificWriteInhibitInformation));
 }
 
-VOID OutputDiscSpareAreaInformation(
+static VOID OutputDiscSpareAreaInformation(
 	PDVD_RAM_SPARE_AREA_INFORMATION dvdRamSpare
 ) {
 	OutputDiscLog(
@@ -884,7 +885,7 @@ VOID OutputDiscSpareAreaInformation(
 			MAKEWORD(dvdRamSpare->AllocatedSupplementalSpareSectors[1], dvdRamSpare->AllocatedSupplementalSpareSectors[0])));
 }
 
-VOID OutputDVDRamRecordingType(
+static VOID OutputDVDRamRecordingType(
 	PDVD_RAM_RECORDING_TYPE dvdRamRecording
 ) {
 	OutputDiscLog(
@@ -893,7 +894,7 @@ VOID OutputDVDRamRecordingType(
 		, BOOLEAN_TO_STRING_YES_NO(dvdRamRecording->RealTimeData));
 }
 
-VOID OutputDVDRmdLastBorderOut(
+static VOID OutputDVDRmdLastBorderOut(
 	LPBYTE lpFormat,
 	WORD wFormatLength
 ) {
@@ -904,7 +905,7 @@ VOID OutputDVDRmdLastBorderOut(
 	}
 }
 
-VOID OutputDVDRecordingManagementAreaData(
+static VOID OutputDVDRecordingManagementAreaData(
 	PDVD_RECORDING_MANAGEMENT_AREA_DATA dvdRecordingMan,
 	WORD wFormatLength
 ) {
@@ -921,7 +922,7 @@ VOID OutputDVDRecordingManagementAreaData(
 		, wFormatLength - sizeof(DVD_RECORDING_MANAGEMENT_AREA_DATA));
 }
 
-VOID OutputDVDPreRecordedInformation(
+static VOID OutputDVDPreRecordedInformation(
 	PDVD_PRERECORDED_INFORMATION dvdPreRecorded
 ) {
 	UINT addr = MAKEUINT(MAKEWORD(dvdPreRecorded->LastAddressOfDataRecordableArea[0]
@@ -966,7 +967,7 @@ VOID OutputDVDPreRecordedInformation(
 	);
 }
 
-VOID OutputDVDUniqueDiscIdentifer(
+static VOID OutputDVDUniqueDiscIdentifer(
 	PDVD_UNIQUE_DISC_IDENTIFIER dvdUnique
 ) {
 	OutputDiscLog(
@@ -978,7 +979,7 @@ VOID OutputDVDUniqueDiscIdentifer(
 		, dvdUnique->Hour, dvdUnique->Minute, dvdUnique->Second);
 }
 
-VOID OutputDVDCommonInfo(
+static VOID OutputDVDCommonInfo(
 	LPBYTE lpFormat,
 	WORD wFormatLength
 ) {
@@ -989,7 +990,7 @@ VOID OutputDVDCommonInfo(
 
 }
 
-VOID OutputDVDAdipInformation(
+static VOID OutputDVDAdipInformation(
 	LPBYTE lpFormat,
 	WORD wFormatLength
 ) {
@@ -997,7 +998,7 @@ VOID OutputDVDAdipInformation(
 	OutputDVDCommonInfo(lpFormat, wFormatLength);
 }
 
-VOID OutputDVDDualLayerRecordingInformation(
+static VOID OutputDVDDualLayerRecordingInformation(
 	PDVD_DUAL_LAYER_RECORDING_INFORMATION dvdDualLayer
 ) {
 	OutputDiscLog(
@@ -1009,7 +1010,7 @@ VOID OutputDVDDualLayerRecordingInformation(
 			, MAKEWORD(dvdDualLayer->Layer0Sectors[1], dvdDualLayer->Layer0Sectors[0])));
 }
 
-VOID OutputDVDDualLayerMiddleZone(
+static VOID OutputDVDDualLayerMiddleZone(
 	PDVD_DUAL_LAYER_MIDDLE_ZONE_START_ADDRESS dvdDualLayerMiddle
 ) {
 	OutputDiscLog(
@@ -1023,7 +1024,7 @@ VOID OutputDVDDualLayerMiddleZone(
 			dvdDualLayerMiddle->ShiftedMiddleAreaStartAddress[0])));
 }
 
-VOID OutputDVDDualLayerJumpInterval(
+static VOID OutputDVDDualLayerJumpInterval(
 	PDVD_DUAL_LAYER_JUMP_INTERVAL_SIZE dvdDualLayerJump
 ) {
 	OutputDiscLog(
@@ -1035,7 +1036,7 @@ VOID OutputDVDDualLayerJumpInterval(
 			dvdDualLayerJump->JumpIntervalSize[0])));
 }
 
-VOID OutputDVDDualLayerManualLayerJump(
+static VOID OutputDVDDualLayerManualLayerJump(
 	PDVD_DUAL_LAYER_MANUAL_LAYER_JUMP dvdDualLayerMan
 ) {
 	OutputDiscLog(
@@ -1047,7 +1048,7 @@ VOID OutputDVDDualLayerManualLayerJump(
 			dvdDualLayerMan->ManualJumpLayerAddress[0])));
 }
 
-VOID OutputDVDDualLayerRemapping(
+static VOID OutputDVDDualLayerRemapping(
 	PDVD_DUAL_LAYER_REMAPPING_INFORMATION dvdDualLayerRemapping
 ) {
 	OutputDiscLog(
@@ -1059,7 +1060,7 @@ VOID OutputDVDDualLayerRemapping(
 			dvdDualLayerRemapping->RemappingAddress[0])));
 }
 
-VOID OutputDVDDiscControlBlockHeader(
+static VOID OutputDVDDiscControlBlockHeader(
 	PDVD_DISC_CONTROL_BLOCK_HEADER dvdDiscCtrlBlk
 ) {
 	OutputDiscLog(
@@ -1081,7 +1082,7 @@ VOID OutputDVDDiscControlBlockHeader(
 	OutputDiscLog("\n");
 }
 
-VOID OutputDVDDiscControlBlockWriteInhibit(
+static VOID OutputDVDDiscControlBlockWriteInhibit(
 	PDVD_DISC_CONTROL_BLOCK_WRITE_INHIBIT dvdDiscCtrlBlkWrite
 ) {
 	OutputDiscLog(
@@ -1101,7 +1102,7 @@ VOID OutputDVDDiscControlBlockWriteInhibit(
 	OutputDiscLog("\n");
 }
 
-VOID OutputDVDDiscControlBlockSession(
+static VOID OutputDVDDiscControlBlockSession(
 	PDVD_DISC_CONTROL_BLOCK_SESSION dvdDiscCtrlBlkSession
 ) {
 	OutputDiscLog(
@@ -1125,7 +1126,7 @@ VOID OutputDVDDiscControlBlockSession(
 	}
 }
 
-VOID OutputDVDDiscControlBlockList(
+static VOID OutputDVDDiscControlBlockList(
 	PDVD_DISC_CONTROL_BLOCK_LIST dvdDiscCtrlBlkList,
 	WORD wFormatLength
 ) {
@@ -1146,7 +1147,7 @@ VOID OutputDVDDiscControlBlockList(
 
 }
 
-VOID OutputDVDMtaEccBlock(
+static VOID OutputDVDMtaEccBlock(
 	LPBYTE lpFormat,
 	WORD wFormatLength
 ) {
@@ -1154,7 +1155,7 @@ VOID OutputDVDMtaEccBlock(
 	OutputDVDCommonInfo(lpFormat, wFormatLength);
 }
 
-VOID OutputDiscWriteProtectionStatus(
+static VOID OutputDiscWriteProtectionStatus(
 	PDVD_WRITE_PROTECTION_STATUS dvdWrite
 ) {
 	OutputDiscLog(OUTPUT_DHYPHEN_PLUS_STR("DiscWriteProtectionStatus")
@@ -1168,7 +1169,7 @@ VOID OutputDiscWriteProtectionStatus(
 		, BOOLEAN_TO_STRING_YES_NO(dvdWrite->MediaSpecificWriteProtect));
 }
 
-VOID OutputDiscAACSVolumeIdentifier(
+static VOID OutputDiscAACSVolumeIdentifier(
 	LPBYTE lpFormat,
 	WORD wFormatLength
 ) {
@@ -1176,7 +1177,7 @@ VOID OutputDiscAACSVolumeIdentifier(
 	OutputDVDCommonInfo(lpFormat, wFormatLength);
 }
 
-VOID OutputDiscPreRecordedAACSMediaSerialNumber(
+static VOID OutputDiscPreRecordedAACSMediaSerialNumber(
 	LPBYTE lpFormat,
 	WORD wFormatLength
 ) {
@@ -1184,7 +1185,7 @@ VOID OutputDiscPreRecordedAACSMediaSerialNumber(
 	OutputDVDCommonInfo(lpFormat, wFormatLength);
 }
 
-VOID OutputDiscAACSMediaIdentifier(
+static VOID OutputDiscAACSMediaIdentifier(
 	LPBYTE lpFormat,
 	WORD wFormatLength
 ) {
@@ -1192,7 +1193,7 @@ VOID OutputDiscAACSMediaIdentifier(
 	OutputDVDCommonInfo(lpFormat, wFormatLength);
 }
 
-VOID OutputDiscAACSMediaKeyBlock(
+static VOID OutputDiscAACSMediaKeyBlock(
 	LPBYTE lpFormat,
 	WORD wFormatLength
 ) {
@@ -1200,7 +1201,7 @@ VOID OutputDiscAACSMediaKeyBlock(
 	OutputDVDCommonInfo(lpFormat, wFormatLength);
 }
 
-VOID OutputDiscListOfRecognizedFormatLayers(
+static VOID OutputDiscListOfRecognizedFormatLayers(
 	PDVD_LIST_OF_RECOGNIZED_FORMAT_LAYERS_TYPE_CODE dvdListOf
 ) {
 	OutputDiscLog(
@@ -1217,7 +1218,7 @@ VOID OutputDVDStructureFormat(
 	BYTE byFormatCode,
 	WORD wFormatLength,
 	LPBYTE lpFormat,
-	LPDWORD lpdwSectorLength,
+	LPUINT lpuiSectorLength,
 	UCHAR layerNumber
 ) {
 	switch (byFormatCode) {
@@ -1229,12 +1230,23 @@ VOID OutputDVDStructureFormat(
 			OutputDVDPlusRLayerDescriptor(lpFormat);
 		}
 		else {
-			OutputDVDLayerDescriptor(pDisc, (PDVD_FULL_LAYER_DESCRIPTOR)lpFormat, lpdwSectorLength, layerNumber, fileDisc);
+			DVD_FULL_LAYER_DESCRIPTOR dvdLayer = {};
+			if (wFormatLength < 2048) {
+				return;
+			}
+			memcpy(&dvdLayer.commonHeader, lpFormat, 17);
+			memcpy(dvdLayer.MediaSpecific, lpFormat + 17, sizeof(dvdLayer.MediaSpecific));
+
+			OutputDVDLayerDescriptor(pDisc, &dvdLayer, lpuiSectorLength, layerNumber, fileDisc);
 		}
 		break;
-	case DvdCopyrightDescriptor:
-		OutputDVDCopyrightDescriptor((PDVD_COPYRIGHT_DESCRIPTOR)lpFormat, &(pDisc->DVD.protect), fileDisc);
+	case DvdCopyrightDescriptor: {
+		DVD_COPYRIGHT_DESCRIPTOR dvdCopyright = {};
+		memcpy(&dvdCopyright, lpFormat, sizeof(dvdCopyright));
+
+		OutputDVDCopyrightDescriptor(&dvdCopyright, &(pDisc->DVD.protect), fileDisc);
 		break;
+	}
 	case DvdDiskKeyDescriptor:
 		OutputDVDDiskKeyDescriptor((PDVD_DISK_KEY_DESCRIPTOR)lpFormat);
 		break;
@@ -1389,7 +1401,7 @@ VOID OutputDVDCopyrightManagementInformation(
 	}
 }
 
-VOID OutputBDDiscInformation(
+static VOID OutputBDDiscInformation(
 	PDISC pDisc,
 	LPBYTE lpFormat,
 	WORD wFormatLength
@@ -1837,7 +1849,7 @@ VOID OutputBDDiscInformation(
 	}
 }
 
-VOID OutputCartridgeStatus(
+static VOID OutputCartridgeStatus(
 	LPBYTE lpFormat
 ) {
 	OutputDiscLog(OUTPUT_DHYPHEN_PLUS_STR("CartridgeStatus")
@@ -1850,7 +1862,7 @@ VOID OutputCartridgeStatus(
 	);
 }
 
-VOID OutputBDRawDefectList(
+static VOID OutputBDRawDefectList(
 	LPBYTE lpFormat,
 	WORD wFormatLength
 ) {
@@ -1879,7 +1891,7 @@ VOID OutputBDRawDefectList(
 	OutputDiscLog("\n");
 }
 
-VOID OutputBDPhysicalAddressControl(
+static VOID OutputBDPhysicalAddressControl(
 	LPBYTE lpFormat,
 	WORD wFormatLength,
 	INT nPacCnt
@@ -1939,9 +1951,14 @@ VOID OutputBDStructureFormat(
 	case 0:
 		OutputBDDiscInformation(pDisc, lpFormat, wFormatLength);
 		break;
-	case DvdCopyrightDescriptor:
-		OutputDVDCopyrightDescriptor((PDVD_COPYRIGHT_DESCRIPTOR)lpFormat, &(pDisc->DVD.protect), fileDisc);
+	case DvdCopyrightDescriptor: {
+		DVD_COPYRIGHT_DESCRIPTOR dvdCopyright = {};
+		memcpy(&dvdCopyright, lpFormat, sizeof(dvdCopyright));
+
+		OutputDVDCopyrightDescriptor(&dvdCopyright,
+			&(pDisc->DVD.protect), fileDisc);
 		break;
+	}
 		// format 0x02 is reserved
 	case DvdBCADescriptor:
 		OutputDiscBCADescriptor(pDisc, (PDVD_BCA_DESCRIPTOR)lpFormat, wFormatLength, fileDisc);
@@ -1999,7 +2016,7 @@ VOID OutputBDStructureFormat(
 }
 
 // http://xboxdevwiki.net/Xbe#Title_ID
-VOID OutputXboxPublisher(
+static VOID OutputXboxPublisher(
 	LPBYTE buf
 ) {
 	if (!strncmp((LPCCH)buf, "AC", 2)) {
@@ -2301,7 +2318,7 @@ VOID OutputXboxPublisher(
 	}
 }
 
-VOID OutputXboxRegion(
+static VOID OutputXboxRegion(
 	BYTE buf
 ) {
 	if (buf == 'W') {
@@ -2401,8 +2418,8 @@ VOID OutputXboxSecuritySector(
 	PDISC pDisc,
 	LPBYTE buf
 ) {
-	DWORD dwSectorLen = 0;
-	OutputDVDStructureFormat(pDisc, DvdPhysicalDescriptor, DISC_MAIN_DATA_SIZE, buf, &dwSectorLen, 0);
+	UINT uiSectorLen = 0;
+	OutputDVDStructureFormat(pDisc, DvdPhysicalDescriptor, DISC_MAIN_DATA_SIZE, buf, &uiSectorLen, 0);
 	OutputDiscLog(OUTPUT_DHYPHEN_PLUS_STR("SecuritySector")
 		"\t                     CPR_MAI Key: %08x\n"
 		"\t      Version of challenge table: %02u\n"
@@ -2492,19 +2509,19 @@ VOID OutputXboxSecuritySector(
 		"\t          security sector ranges: \n"
 		, buf[1632]
 	);
-	DWORD startLBA = 0, endLBA = 0;
+	UINT startLBA = 0, endLBA = 0;
 #ifdef _WIN32
 	PDVD_FULL_LAYER_DESCRIPTOR dvdLayer = (PDVD_FULL_LAYER_DESCRIPTOR)buf;
-	DWORD dwEndLayerZeroSector = dvdLayer->commonHeader.EndLayerZeroSector;
-	REVERSE_LONG(&dwEndLayerZeroSector);
+	UINT uiEndLayerZeroSector = dvdLayer->commonHeader.EndLayerZeroSector;
+	REVERSE_LONG(&uiEndLayerZeroSector);
 #else
-	DWORD dwEndLayerZeroSector = MAKEUINT(MAKEWORD(buf[15], buf[14]), MAKEWORD(buf[13], 0));
+	UINT uiEndLayerZeroSector = MAKEUINT(MAKEWORD(buf[15], buf[14]), MAKEWORD(buf[13], 0));
 #endif
 	BYTE ssNum = buf[1632];
 
 	for (INT k = 1633, i = 0; i < ssNum; k += 9, i++) {
-		DWORD startPsn = MAKEDWORD(MAKEWORD(buf[k + 5], buf[k + 4]), MAKEWORD(buf[k + 3], 0));
-		DWORD endPsn = MAKEDWORD(MAKEWORD(buf[k + 8], buf[k + 7]), MAKEWORD(buf[k + 6], 0));
+		UINT startPsn = MAKEUINT(MAKEWORD(buf[k + 5], buf[k + 4]), MAKEWORD(buf[k + 3], 0));
+		UINT endPsn = MAKEUINT(MAKEWORD(buf[k + 8], buf[k + 7]), MAKEWORD(buf[k + 6], 0));
 		if (i < 8) {
 			OutputDiscLog("\t\t       Layer 0");
 			startLBA = startPsn - 0x30000;
@@ -2514,8 +2531,8 @@ VOID OutputXboxSecuritySector(
 		}
 		else if (i < 16) {
 			OutputDiscLog("\t\t       Layer 1");
-			startLBA = dwEndLayerZeroSector * 2 - (~startPsn & 0xffffff) - 0x30000 + 1;
-			endLBA = dwEndLayerZeroSector * 2 - (~endPsn & 0xffffff) - 0x30000 + 1;
+			startLBA = uiEndLayerZeroSector * 2 - (~startPsn & 0xffffff) - 0x30000 + 1;
+			endLBA = uiEndLayerZeroSector * 2 - (~endPsn & 0xffffff) - 0x30000 + 1;
 			pDisc->DVD.securitySectorRange[i][0] = startLBA;
 			pDisc->DVD.securitySectorRange[i][1] = endLBA;
 		}
@@ -2524,7 +2541,7 @@ VOID OutputXboxSecuritySector(
 			startLBA = startPsn;
 			endLBA = endPsn;
 		}
-		OutputDiscLog("\t\tUnknown: %02x%02x%02x, startLBA-endLBA: %8lu-%8lu\n"
+		OutputDiscLog("\t\tUnknown: %02x%02x%02x, startLBA-endLBA: %8u-%8u\n"
 			, buf[k], buf[k + 1], buf[k + 2], startLBA, endLBA);
 	}
 }
@@ -2534,8 +2551,8 @@ VOID OutputXbox360SecuritySector(
 	PDISC pDisc,
 	LPBYTE buf
 ) {
-	DWORD dwSectorLen = 0;
-	OutputDVDStructureFormat(pDisc, DvdPhysicalDescriptor, DISC_MAIN_DATA_SIZE, buf, &dwSectorLen, 0);
+	UINT uiSectorLen = 0;
+	OutputDVDStructureFormat(pDisc, DvdPhysicalDescriptor, DISC_MAIN_DATA_SIZE, buf, &uiSectorLen, 0);
 	OutputDiscLog(
 		OUTPUT_DHYPHEN_PLUS_STR("SecuritySector")
 		"\t                         Unknown: "
@@ -2648,19 +2665,19 @@ VOID OutputXbox360SecuritySector(
 		"\t          security sector ranges: \n"
 		, buf[1632]
 	);
-	DWORD startLBA = 0, endLBA = 0;
+	UINT startLBA = 0, endLBA = 0;
 #ifdef _WIN32
 	PDVD_FULL_LAYER_DESCRIPTOR dvdLayer = (PDVD_FULL_LAYER_DESCRIPTOR)buf;
-	DWORD dwEndLayerZeroSector = dvdLayer->commonHeader.EndLayerZeroSector;
-	REVERSE_LONG(&dwEndLayerZeroSector);
+	UINT uiEndLayerZeroSector = dvdLayer->commonHeader.EndLayerZeroSector;
+	REVERSE_LONG(&uiEndLayerZeroSector);
 #else
-	DWORD dwEndLayerZeroSector = MAKEUINT(MAKEWORD(buf[15], buf[14]), MAKEWORD(buf[13], 0));
+	UINT uiEndLayerZeroSector = MAKEUINT(MAKEWORD(buf[15], buf[14]), MAKEWORD(buf[13], 0));
 #endif
 	BYTE ssNum = buf[1632];
 
 	for (INT k = 1633, i = 0; i < ssNum; k += 9, i++) {
-		DWORD startPsn = MAKEDWORD(MAKEWORD(buf[k + 5], buf[k + 4]), MAKEWORD(buf[k + 3], 0));
-		DWORD endPsn = MAKEDWORD(MAKEWORD(buf[k + 8], buf[k + 7]), MAKEWORD(buf[k + 6], 0));
+		UINT startPsn = MAKEUINT(MAKEWORD(buf[k + 5], buf[k + 4]), MAKEWORD(buf[k + 3], 0));
+		UINT endPsn = MAKEUINT(MAKEWORD(buf[k + 8], buf[k + 7]), MAKEWORD(buf[k + 6], 0));
 		if (i == 0) {
 			OutputDiscLog("\t\t       Layer 0");
 			startLBA = startPsn - 0x30000;
@@ -2670,8 +2687,8 @@ VOID OutputXbox360SecuritySector(
 		}
 		else if (i == 3) {
 			OutputDiscLog("\t\t       Layer 1");
-			startLBA = dwEndLayerZeroSector * 2 - (~startPsn & 0xffffff) - 0x30000 + 1;
-			endLBA = dwEndLayerZeroSector * 2 - (~endPsn & 0xffffff) - 0x30000 + 1;
+			startLBA = uiEndLayerZeroSector * 2 - (~startPsn & 0xffffff) - 0x30000 + 1;
+			endLBA = uiEndLayerZeroSector * 2 - (~endPsn & 0xffffff) - 0x30000 + 1;
 			pDisc->DVD.securitySectorRange[i][0] = startLBA;
 			pDisc->DVD.securitySectorRange[i][1] = endLBA;
 		}
@@ -2680,7 +2697,7 @@ VOID OutputXbox360SecuritySector(
 			startLBA = startPsn;
 			endLBA = endPsn;
 		}
-		OutputDiscLog("\t\tResponse Type: %02x, Challenge ID: %02x, Mod: %02x, startLBA-endLBA: %8lu-%8lu\n"
+		OutputDiscLog("\t\tResponse Type: %02x, Challenge ID: %02x, Mod: %02x, startLBA-endLBA: %8u-%8u\n"
 			, buf[k], buf[k + 1], buf[k + 2], startLBA, endLBA);
 	}
 }

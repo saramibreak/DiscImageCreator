@@ -18,7 +18,7 @@
 #include "forwardDeclaration.h"
 
 #if defined(__linux__)
-#include "defineForLinux.h"
+#include "_compat/winCompat.h"
 #endif
 
 VOID OutputInquiry(

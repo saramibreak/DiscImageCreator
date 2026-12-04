@@ -42,8 +42,9 @@
  */
 
 #if defined(__linux__)
-#include "defineForLinux.h"
+#include "_compat/winCompat.h"
 #endif
+#include "reedSolomonGF64.h"
 
  /* ===== GF(2^6) ===== */
 #define GF_PRIM6  0x43

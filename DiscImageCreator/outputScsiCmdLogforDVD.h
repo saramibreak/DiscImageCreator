@@ -27,14 +27,14 @@ VOID OutputDVDStructureFormat(
 	BYTE byFormatCode,
 	WORD wFormatLength,
 	LPBYTE lpFormat,
-	LPDWORD lpdwSectorLength,
+	LPUINT lpuiSectorLength,
 	UCHAR layerNumber
 );
 
 VOID OutputDVDLayerDescriptor(
 	PDISC pDisc,
 	PDVD_FULL_LAYER_DESCRIPTOR dvdLayer,
-	LPDWORD lpdwSectorLength,
+	LPUINT lpuiSectorLength,
 	UCHAR layerNumber,
 	LOG_TYPE type
 );

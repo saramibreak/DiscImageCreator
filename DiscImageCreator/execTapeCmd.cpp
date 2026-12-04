@@ -16,11 +16,12 @@
 
 #include "struct.h"
 #include "output.h"
+#include "execTapeCmd.h"
 
 BOOL ReadTape(
 	_TCHAR* pszFullPath
 ) {
-#if _WIN32
+#ifdef _WIN32
 	DEVICE device = {};
 #ifdef _WIN32
 	device.hDevice = CreateFile(_T("\\\\.\\TAPE0"), GENERIC_READ | GENERIC_WRITE,

@@ -174,8 +174,8 @@ VOID InitMainDataHeader(
 		pMain->current[13] = (BYTE)(DecToBcd(s) ^ 0x80);
 	}
 	else {
-		pMain->current[12] = (BYTE)(DecToBcd(m));
-		pMain->current[13] = (BYTE)(DecToBcd(s));
+		pMain->current[12] = DecToBcd(m);
+		pMain->current[13] = DecToBcd(s);
 	}
 	pMain->current[14] = (BYTE)(DecToBcd(f) - 1);
 }

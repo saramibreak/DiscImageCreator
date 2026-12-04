@@ -53,6 +53,8 @@ static UINT s_uiSpeed = 0;
 static LONG s_nStartLBA = 0;
 static LONG s_nEndLBA = 0;
 
+int stopMessage(void);
+
 #define playtime (200)
 #define c4 (262)
 #define d4 (294)
@@ -63,7 +65,7 @@ static LONG s_nEndLBA = 0;
 #define b4 (494)
 #define c5 (523)
 
-int soundBeep(int nRet)
+static int soundBeep(int nRet)
 {
 	if (nRet) {
 		if (!Beep(c4, playtime)) {
@@ -136,7 +138,7 @@ int soundBeep(int nRet)
 	return TRUE;
 }
 
-int execForDumping(PEXEC_TYPE pExecType, PEXT_ARG pExtArg, _TCHAR* pszFullPath, PDEVICE pDevice, PDISC pDisc)
+static int execForDumping(PEXEC_TYPE pExecType, PEXT_ARG pExtArg, _TCHAR* pszFullPath, PDEVICE pDevice, PDISC pDisc)
 {
 	BOOL bRet = FALSE;
 	MAIN_HEADER mainHeader = {};
@@ -357,7 +359,7 @@ int execForDumping(PEXEC_TYPE pExecType, PEXT_ARG pExtArg, _TCHAR* pszFullPath, 
 								if (ReadCDOutOfRange(pExecType, pExtArg, pDevice, pDisc, pszFullPath)) {
 									break;
 								}
-								OutputLog(standardError | fileMainError, "Read attempt %d/%d\n", i + 1, pExtArg->uiTryReadingPregapCnt);
+								OutputLog(standardError | fileMainError, "Read attempt %u/%u\n", i + 1, pExtArg->uiTryReadingPregapCnt);
 							} while (++i < pExtArg->uiTryReadingPregapCnt);
 						}
 						else {
@@ -458,7 +460,11 @@ int execForDumping(PEXEC_TYPE pExecType, PEXT_ARG pExtArg, _TCHAR* pszFullPath, 
 							bRet = ReadDVDReverse(pExtArg, pDevice, pszFullPath, (INT)s_nStartLBA, (INT)s_nEndLBA);
 						}
 						else {
+#ifdef _WIN32
 							CONST size_t bufSize = 12;
+#else
+							CONST size_t bufSize = SIZE_OF_ARRAY(pDevice->drivepath) + 32;
+#endif
 							_TCHAR szBuf[bufSize] = {};
 #ifdef _WIN32
 							_sntprintf(szBuf, bufSize, _T("%c:\\*"), pDevice->byDriveLetter);
@@ -551,7 +557,7 @@ int execForDumping(PEXEC_TYPE pExecType, PEXT_ARG pExtArg, _TCHAR* pszFullPath, 
 	return bRet;
 }
 
-int exec(_TCHAR* argv[], PEXEC_TYPE pExecType, PEXT_ARG pExtArg, _TCHAR* pszFullPath)
+static int exec(_TCHAR* argv[], PEXEC_TYPE pExecType, PEXT_ARG pExtArg, _TCHAR* pszFullPath)
 {
 	BOOL bRet = FALSE;
 	SetLastError(NO_ERROR);
@@ -586,12 +592,12 @@ int exec(_TCHAR* argv[], PEXEC_TYPE pExecType, PEXT_ARG pExtArg, _TCHAR* pszFull
 
 		// 1st: set TimeOutValue here (because use ScsiPassThroughDirect)
 		if (pExtArg->byScanProtectViaFile) {
-			device.dwTimeOutValue = pExtArg->dwTimeoutNum;
+			device.uiTimeOutValue = pExtArg->uiTimeoutNum;
 			GetFilenameToSkipError(pExtArg->FILE.readError);
 			GetFilenameToFixError(pExtArg->FILE.c2Error);
 		}
 		else {
-			device.dwTimeOutValue = DEFAULT_SPTD_TIMEOUT_VAL;
+			device.uiTimeOutValue = DEFAULT_SPTD_TIMEOUT_VAL;
 		}
 		if (*pExecType == stop) {
 			bRet = StartStopUnit(pExtArg, &device, STOP_UNIT_CODE, STOP_UNIT_CODE);
@@ -644,7 +650,7 @@ int exec(_TCHAR* argv[], PEXEC_TYPE pExecType, PEXT_ARG pExtArg, _TCHAR* pszFull
 	return bRet;
 }
 
-int appendExtIfNotExt(_TCHAR* szPathFromArg, PEXEC_TYPE pExecType, PEXT_ARG pExtArg, size_t pathLen, _TCHAR* szTmpPath)
+static int appendExtIfNotExt(_TCHAR* szPathFromArg, PEXEC_TYPE pExecType, PEXT_ARG pExtArg, size_t pathLen, _TCHAR* szTmpPath)
 {
 	_TCHAR ext[5] = {};
 	_tcsncpy(ext, &szPathFromArg[pathLen - 4], SIZE_OF_ARRAY(ext) - 1);
@@ -683,7 +689,7 @@ int appendExtIfNotExt(_TCHAR* szPathFromArg, PEXEC_TYPE pExecType, PEXT_ARG pExt
 	return TRUE;
 }
 
-int printAndSetPath(_TCHAR* szPathFromArg, PEXEC_TYPE pExecType, PEXT_ARG pExtArg, _TCHAR* pszFullPath, size_t stFullPathlen)
+static int printAndSetPath(_TCHAR* szPathFromArg, PEXEC_TYPE pExecType, PEXT_ARG pExtArg, _TCHAR* pszFullPath, size_t stFullPathlen)
 {
 	_TCHAR szTmpPath[_MAX_PATH] = {};
 	_tcsncpy(szTmpPath, szPathFromArg, SIZE_OF_ARRAY(szTmpPath) - 1);
@@ -762,7 +768,7 @@ int printAndSetPath(_TCHAR* szPathFromArg, PEXEC_TYPE pExecType, PEXT_ARG pExtAr
 	return TRUE;
 }
 
-int SetOptionTrp(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
+static int SetOptionTrp(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 {
 	_TCHAR* endptr = NULL;
 	if (argc > *i && _tcsncmp(argv[*i], _T("/"), 1)) {
@@ -779,7 +785,7 @@ int SetOptionTrp(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 	return TRUE;
 }
 
-int SetOptionFdesc(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
+static int SetOptionFdesc(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 {
 	if (argc > *i && _tcsncmp(argv[*i], _T("/"), 1)) {
 		if (!_tcsncmp(argv[*i], _T("sync"), 4)) {
@@ -868,7 +874,7 @@ int SetOptionFdesc(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 	return TRUE;
 }
 
-int SetOptionMr(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
+static int SetOptionMr(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 {
 	_TCHAR* endptr = NULL;
 	pExtArg->byMultiSectorReading = TRUE;
@@ -886,7 +892,7 @@ int SetOptionMr(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 	return TRUE;
 }
 
-int SetOptionPs(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
+static int SetOptionPs(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 {
 	_TCHAR* endptr = NULL;
 	pExtArg->byPadSector = TRUE;
@@ -903,7 +909,7 @@ int SetOptionPs(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 	return TRUE;
 }
 
-int SetOptionFix(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
+static int SetOptionFix(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 {
 	_TCHAR* endptr = NULL;
 	if (argc > *i && _tcsncmp(argv[*i], _T("/"), 1)) {
@@ -921,7 +927,7 @@ int SetOptionFix(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 	return TRUE;
 }
 
-int SetOptionRr(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
+static int SetOptionRr(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 {
 	_TCHAR* endptr = NULL;
 	if (argc > *i && _tcsncmp(argv[*i], _T("/"), 1)) {
@@ -938,7 +944,7 @@ int SetOptionRr(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 	return TRUE;
 }
 
-int SetOptionRa(int argc, _TCHAR* argv[], int* i)
+static int SetOptionRa(int argc, _TCHAR* argv[], int* i)
 {
 	_TCHAR* endptr = NULL;
 	if (argc > *i && _tcsncmp(argv[*i], _T("/"), 1)) {
@@ -966,7 +972,7 @@ int SetOptionRa(int argc, _TCHAR* argv[], int* i)
 	return TRUE;
 }
 
-int SetOptionNss(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
+static int SetOptionNss(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 {
 	_TCHAR* endptr = NULL;
 	pExtArg->byNoSkipSS = TRUE;
@@ -984,7 +990,7 @@ int SetOptionNss(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 	return TRUE;
 }
 
-int SetOptionVn(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
+static int SetOptionVn(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 {
 	_TCHAR* endptr = NULL;
 	pExtArg->byVideoNow = TRUE;
@@ -1002,7 +1008,7 @@ int SetOptionVn(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 	return TRUE;
 }
 
-int SetOptionT(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
+static int SetOptionT(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 {
 	_TCHAR* endptr = NULL;
 	pExtArg->byTages = TRUE;
@@ -1020,7 +1026,7 @@ int SetOptionT(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 	return TRUE;
 }
 
-int SetOptionSk(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
+static int SetOptionSk(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 {
 	_TCHAR* endptr = NULL;
 	if (argc > *i && _tcsncmp(argv[*i], _T("/"), 1)) {
@@ -1044,7 +1050,7 @@ int SetOptionSk(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 	return TRUE;
 }
 
-int SetOptionS(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
+static int SetOptionS(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 {
 	_TCHAR* endptr = NULL;
 	if (argc > *i && _tcsncmp(argv[*i], _T("/"), 1)) {
@@ -1061,25 +1067,25 @@ int SetOptionS(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 	return TRUE;
 }
 
-int SetOptionSf(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
+static int SetOptionSf(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 {
 	_TCHAR* endptr = NULL;
 	pExtArg->byScanProtectViaFile = TRUE;
 	if (argc > *i && _tcsncmp(argv[*i], _T("/"), 1)) {
-		pExtArg->dwTimeoutNum = _tcstoul(argv[(*i)++], &endptr, 10);
+		pExtArg->uiTimeoutNum = (UINT)_tcstoul(argv[(*i)++], &endptr, 10);
 		if (*endptr) {
 			OutputErrorString("[%s] is invalid argument. Please input integer.\n", endptr);
 			return FALSE;
 		}
 	}
 	else {
-		pExtArg->dwTimeoutNum = DEFAULT_SPTD_TIMEOUT_VAL;
+		pExtArg->uiTimeoutNum = DEFAULT_SPTD_TIMEOUT_VAL;
 		OutputString("/sf val was omitted. set [%d]\n", DEFAULT_SPTD_TIMEOUT_VAL);
 	}
 	return TRUE;
 }
 
-int SetOptionF(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
+static int SetOptionF(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 {
 	_TCHAR* endptr = NULL;
 	pExtArg->byFua = TRUE;
@@ -1098,7 +1104,7 @@ int SetOptionF(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 	return TRUE;
 }
 
-int SetOptionC2New(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
+static int SetOptionC2New(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 {
 	_TCHAR* endptr = NULL;
 	pExtArg->byC2New = TRUE;
@@ -1116,7 +1122,7 @@ int SetOptionC2New(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 	return TRUE;
 }
 
-int SetOptionC2(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
+static int SetOptionC2(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 {
 	_TCHAR* endptr = NULL;
 	pExtArg->byC2 = TRUE;
@@ -1209,7 +1215,7 @@ int SetOptionC2(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 	return TRUE;
 }
 
-int SetOptionBe(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
+static int SetOptionBe(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 {
 	pExtArg->byBe = TRUE;
 	pExtArg->byD8 = FALSE;
@@ -1234,7 +1240,7 @@ int SetOptionBe(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 	return TRUE;
 }
 
-int SetOptionA(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
+static int SetOptionA(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 {
 	_TCHAR* endptr = NULL;
 	pExtArg->byAdd = TRUE;
@@ -1252,7 +1258,7 @@ int SetOptionA(int argc, _TCHAR* argv[], PEXT_ARG pExtArg, int* i)
 	return TRUE;
 }
 
-int checkArg(int argc, _TCHAR* argv[], PEXEC_TYPE pExecType, PEXT_ARG pExtArg, _TCHAR* pszFullPath, size_t stFullPathlen)
+static int checkArg(int argc, _TCHAR* argv[], PEXEC_TYPE pExecType, PEXT_ARG pExtArg, _TCHAR* pszFullPath, size_t stFullPathlen)
 {
 	_TCHAR* endptr = NULL;
 	size_t cmdLen = 0;
@@ -1938,7 +1944,7 @@ int checkArg(int argc, _TCHAR* argv[], PEXEC_TYPE pExecType, PEXT_ARG pExtArg, _
 	return TRUE;
 }
 
-int createCmdFile(int argc, _TCHAR* argv[], _TCHAR* pszFullPath, LPTSTR pszDateTime)
+static int createCmdFile(int argc, _TCHAR* argv[], _TCHAR* pszFullPath, LPTSTR pszDateTime)
 {
 	if (argc >= 4) {
 #ifndef _DEBUG
@@ -1976,7 +1982,7 @@ int stopMessage(void)
 	return ret;
 }
 
-void printUsage(void)
+static void printUsage(void)
 {
 	// Default console window size (windows)
 	// 80 x 25 (windows 7)
@@ -2188,7 +2194,7 @@ void printUsage(void)
 	stopMessage();
 }
 
-int printSeveralInfo(LPTSTR pszDateTime, size_t dateTimeSize)
+static int printSeveralInfo(LPTSTR pszDateTime, size_t dateTimeSize)
 {
 #if 0
 	if (!OutputWindowsVersion()) {

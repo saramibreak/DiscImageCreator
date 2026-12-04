@@ -18,7 +18,7 @@
 #include "output.h"
 #include "outputIoctlLog.h"
 
-VOID OutputAdditionalSenseCodeQualifierOther(
+static VOID OutputAdditionalSenseCodeQualifierOther(
 	BYTE byCode
 ) {
 	if (byCode >= SCSI_ADSENSE_VENDOR_UNIQUE) {
@@ -29,7 +29,7 @@ VOID OutputAdditionalSenseCodeQualifierOther(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x00(
+static VOID OutputAdditionalSenseCodeQualifier0x00(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -78,7 +78,7 @@ VOID OutputAdditionalSenseCodeQualifier0x00(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x01(
+static VOID OutputAdditionalSenseCodeQualifier0x01(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -91,7 +91,7 @@ VOID OutputAdditionalSenseCodeQualifier0x01(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x02(
+static VOID OutputAdditionalSenseCodeQualifier0x02(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -104,7 +104,7 @@ VOID OutputAdditionalSenseCodeQualifier0x02(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x03(
+static VOID OutputAdditionalSenseCodeQualifier0x03(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -117,7 +117,7 @@ VOID OutputAdditionalSenseCodeQualifier0x03(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x04(
+static VOID OutputAdditionalSenseCodeQualifier0x04(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -205,7 +205,7 @@ VOID OutputAdditionalSenseCodeQualifier0x04(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x05(
+static VOID OutputAdditionalSenseCodeQualifier0x05(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -218,7 +218,7 @@ VOID OutputAdditionalSenseCodeQualifier0x05(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x06(
+static VOID OutputAdditionalSenseCodeQualifier0x06(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -231,7 +231,7 @@ VOID OutputAdditionalSenseCodeQualifier0x06(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x07(
+static VOID OutputAdditionalSenseCodeQualifier0x07(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -244,7 +244,7 @@ VOID OutputAdditionalSenseCodeQualifier0x07(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x08(
+static VOID OutputAdditionalSenseCodeQualifier0x08(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -269,7 +269,7 @@ VOID OutputAdditionalSenseCodeQualifier0x08(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x09(
+static VOID OutputAdditionalSenseCodeQualifier0x09(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -294,7 +294,7 @@ VOID OutputAdditionalSenseCodeQualifier0x09(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x0a(
+static VOID OutputAdditionalSenseCodeQualifier0x0a(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -307,7 +307,7 @@ VOID OutputAdditionalSenseCodeQualifier0x0a(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x0b(
+static VOID OutputAdditionalSenseCodeQualifier0x0b(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -347,7 +347,7 @@ VOID OutputAdditionalSenseCodeQualifier0x0b(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x0c(
+static VOID OutputAdditionalSenseCodeQualifier0x0c(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -399,7 +399,7 @@ VOID OutputAdditionalSenseCodeQualifier0x0c(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x0d(
+static VOID OutputAdditionalSenseCodeQualifier0x0d(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -427,7 +427,7 @@ VOID OutputAdditionalSenseCodeQualifier0x0d(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x0e(
+static VOID OutputAdditionalSenseCodeQualifier0x0e(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -449,7 +449,7 @@ VOID OutputAdditionalSenseCodeQualifier0x0e(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x10(
+static VOID OutputAdditionalSenseCodeQualifier0x10(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -471,7 +471,7 @@ VOID OutputAdditionalSenseCodeQualifier0x10(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x11(
+static VOID OutputAdditionalSenseCodeQualifier0x11(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -541,7 +541,7 @@ VOID OutputAdditionalSenseCodeQualifier0x11(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x12(
+static VOID OutputAdditionalSenseCodeQualifier0x12(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -554,7 +554,7 @@ VOID OutputAdditionalSenseCodeQualifier0x12(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x13(
+static VOID OutputAdditionalSenseCodeQualifier0x13(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -567,7 +567,7 @@ VOID OutputAdditionalSenseCodeQualifier0x13(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x14(
+static VOID OutputAdditionalSenseCodeQualifier0x14(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -589,7 +589,7 @@ VOID OutputAdditionalSenseCodeQualifier0x14(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x15(
+static VOID OutputAdditionalSenseCodeQualifier0x15(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -608,7 +608,7 @@ VOID OutputAdditionalSenseCodeQualifier0x15(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x16(
+static VOID OutputAdditionalSenseCodeQualifier0x16(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -633,7 +633,7 @@ VOID OutputAdditionalSenseCodeQualifier0x16(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x17(
+static VOID OutputAdditionalSenseCodeQualifier0x17(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -673,7 +673,7 @@ VOID OutputAdditionalSenseCodeQualifier0x17(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x18(
+static VOID OutputAdditionalSenseCodeQualifier0x18(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -710,7 +710,7 @@ VOID OutputAdditionalSenseCodeQualifier0x18(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x19(
+static VOID OutputAdditionalSenseCodeQualifier0x19(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -732,7 +732,7 @@ VOID OutputAdditionalSenseCodeQualifier0x19(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x1a(
+static VOID OutputAdditionalSenseCodeQualifier0x1a(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -745,7 +745,7 @@ VOID OutputAdditionalSenseCodeQualifier0x1a(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x1b(
+static VOID OutputAdditionalSenseCodeQualifier0x1b(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -758,7 +758,7 @@ VOID OutputAdditionalSenseCodeQualifier0x1b(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x1c(
+static VOID OutputAdditionalSenseCodeQualifier0x1c(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -777,7 +777,7 @@ VOID OutputAdditionalSenseCodeQualifier0x1c(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x1d(
+static VOID OutputAdditionalSenseCodeQualifier0x1d(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -793,7 +793,7 @@ VOID OutputAdditionalSenseCodeQualifier0x1d(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x1e(
+static VOID OutputAdditionalSenseCodeQualifier0x1e(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -806,7 +806,7 @@ VOID OutputAdditionalSenseCodeQualifier0x1e(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x1f(
+static VOID OutputAdditionalSenseCodeQualifier0x1f(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -819,7 +819,7 @@ VOID OutputAdditionalSenseCodeQualifier0x1f(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x20(
+static VOID OutputAdditionalSenseCodeQualifier0x20(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -853,7 +853,7 @@ VOID OutputAdditionalSenseCodeQualifier0x20(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x21(
+static VOID OutputAdditionalSenseCodeQualifier0x21(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -875,7 +875,7 @@ VOID OutputAdditionalSenseCodeQualifier0x21(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x22(
+static VOID OutputAdditionalSenseCodeQualifier0x22(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -888,7 +888,7 @@ VOID OutputAdditionalSenseCodeQualifier0x22(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x23(
+static VOID OutputAdditionalSenseCodeQualifier0x23(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -931,7 +931,7 @@ VOID OutputAdditionalSenseCodeQualifier0x23(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x24(
+static VOID OutputAdditionalSenseCodeQualifier0x24(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -950,7 +950,7 @@ VOID OutputAdditionalSenseCodeQualifier0x24(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x25(
+static VOID OutputAdditionalSenseCodeQualifier0x25(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -963,7 +963,7 @@ VOID OutputAdditionalSenseCodeQualifier0x25(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x26(
+static VOID OutputAdditionalSenseCodeQualifier0x26(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1018,7 +1018,7 @@ VOID OutputAdditionalSenseCodeQualifier0x26(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x27(
+static VOID OutputAdditionalSenseCodeQualifier0x27(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1052,7 +1052,7 @@ VOID OutputAdditionalSenseCodeQualifier0x27(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x28(
+static VOID OutputAdditionalSenseCodeQualifier0x28(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1071,7 +1071,7 @@ VOID OutputAdditionalSenseCodeQualifier0x28(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x29(
+static VOID OutputAdditionalSenseCodeQualifier0x29(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1105,7 +1105,7 @@ VOID OutputAdditionalSenseCodeQualifier0x29(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x2a(
+static VOID OutputAdditionalSenseCodeQualifier0x2a(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1157,7 +1157,7 @@ VOID OutputAdditionalSenseCodeQualifier0x2a(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x2b(
+static VOID OutputAdditionalSenseCodeQualifier0x2b(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1170,7 +1170,7 @@ VOID OutputAdditionalSenseCodeQualifier0x2b(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x2c(
+static VOID OutputAdditionalSenseCodeQualifier0x2c(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1204,7 +1204,7 @@ VOID OutputAdditionalSenseCodeQualifier0x2c(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x2e(
+static VOID OutputAdditionalSenseCodeQualifier0x2e(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1226,7 +1226,7 @@ VOID OutputAdditionalSenseCodeQualifier0x2e(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x2f(
+static VOID OutputAdditionalSenseCodeQualifier0x2f(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1248,7 +1248,7 @@ VOID OutputAdditionalSenseCodeQualifier0x2f(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x30(
+static VOID OutputAdditionalSenseCodeQualifier0x30(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1294,7 +1294,7 @@ VOID OutputAdditionalSenseCodeQualifier0x30(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x31(
+static VOID OutputAdditionalSenseCodeQualifier0x31(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1316,7 +1316,7 @@ VOID OutputAdditionalSenseCodeQualifier0x31(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x32(
+static VOID OutputAdditionalSenseCodeQualifier0x32(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1332,7 +1332,7 @@ VOID OutputAdditionalSenseCodeQualifier0x32(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x34(
+static VOID OutputAdditionalSenseCodeQualifier0x34(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1345,7 +1345,7 @@ VOID OutputAdditionalSenseCodeQualifier0x34(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x35(
+static VOID OutputAdditionalSenseCodeQualifier0x35(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1373,7 +1373,7 @@ VOID OutputAdditionalSenseCodeQualifier0x35(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x37(
+static VOID OutputAdditionalSenseCodeQualifier0x37(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1386,7 +1386,7 @@ VOID OutputAdditionalSenseCodeQualifier0x37(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x38(
+static VOID OutputAdditionalSenseCodeQualifier0x38(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1399,7 +1399,7 @@ VOID OutputAdditionalSenseCodeQualifier0x38(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x39(
+static VOID OutputAdditionalSenseCodeQualifier0x39(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1412,7 +1412,7 @@ VOID OutputAdditionalSenseCodeQualifier0x39(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x3a(
+static VOID OutputAdditionalSenseCodeQualifier0x3a(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1437,7 +1437,7 @@ VOID OutputAdditionalSenseCodeQualifier0x3a(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x3b(
+static VOID OutputAdditionalSenseCodeQualifier0x3b(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1474,7 +1474,7 @@ VOID OutputAdditionalSenseCodeQualifier0x3b(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x3d(
+static VOID OutputAdditionalSenseCodeQualifier0x3d(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1487,7 +1487,7 @@ VOID OutputAdditionalSenseCodeQualifier0x3d(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x3e(
+static VOID OutputAdditionalSenseCodeQualifier0x3e(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1512,7 +1512,7 @@ VOID OutputAdditionalSenseCodeQualifier0x3e(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x3f(
+static VOID OutputAdditionalSenseCodeQualifier0x3f(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1588,7 +1588,7 @@ VOID OutputAdditionalSenseCodeQualifier0x3f(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x40(
+static VOID OutputAdditionalSenseCodeQualifier0x40(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1601,7 +1601,7 @@ VOID OutputAdditionalSenseCodeQualifier0x40(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x41(
+static VOID OutputAdditionalSenseCodeQualifier0x41(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1614,7 +1614,7 @@ VOID OutputAdditionalSenseCodeQualifier0x41(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x42(
+static VOID OutputAdditionalSenseCodeQualifier0x42(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1627,7 +1627,7 @@ VOID OutputAdditionalSenseCodeQualifier0x42(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x43(
+static VOID OutputAdditionalSenseCodeQualifier0x43(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1640,7 +1640,7 @@ VOID OutputAdditionalSenseCodeQualifier0x43(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x44(
+static VOID OutputAdditionalSenseCodeQualifier0x44(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1659,7 +1659,7 @@ VOID OutputAdditionalSenseCodeQualifier0x44(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x45(
+static VOID OutputAdditionalSenseCodeQualifier0x45(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1672,7 +1672,7 @@ VOID OutputAdditionalSenseCodeQualifier0x45(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x46(
+static VOID OutputAdditionalSenseCodeQualifier0x46(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1685,7 +1685,7 @@ VOID OutputAdditionalSenseCodeQualifier0x46(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x47(
+static VOID OutputAdditionalSenseCodeQualifier0x47(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1719,7 +1719,7 @@ VOID OutputAdditionalSenseCodeQualifier0x47(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x48(
+static VOID OutputAdditionalSenseCodeQualifier0x48(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1732,7 +1732,7 @@ VOID OutputAdditionalSenseCodeQualifier0x48(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x49(
+static VOID OutputAdditionalSenseCodeQualifier0x49(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1745,7 +1745,7 @@ VOID OutputAdditionalSenseCodeQualifier0x49(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x4a(
+static VOID OutputAdditionalSenseCodeQualifier0x4a(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1758,7 +1758,7 @@ VOID OutputAdditionalSenseCodeQualifier0x4a(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x4b(
+static VOID OutputAdditionalSenseCodeQualifier0x4b(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1834,7 +1834,7 @@ VOID OutputAdditionalSenseCodeQualifier0x4b(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x4c(
+static VOID OutputAdditionalSenseCodeQualifier0x4c(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1847,7 +1847,7 @@ VOID OutputAdditionalSenseCodeQualifier0x4c(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x4e(
+static VOID OutputAdditionalSenseCodeQualifier0x4e(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1860,7 +1860,7 @@ VOID OutputAdditionalSenseCodeQualifier0x4e(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x51(
+static VOID OutputAdditionalSenseCodeQualifier0x51(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1876,7 +1876,7 @@ VOID OutputAdditionalSenseCodeQualifier0x51(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x53(
+static VOID OutputAdditionalSenseCodeQualifier0x53(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1892,7 +1892,7 @@ VOID OutputAdditionalSenseCodeQualifier0x53(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x55(
+static VOID OutputAdditionalSenseCodeQualifier0x55(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1929,7 +1929,7 @@ VOID OutputAdditionalSenseCodeQualifier0x55(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x57(
+static VOID OutputAdditionalSenseCodeQualifier0x57(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1942,7 +1942,7 @@ VOID OutputAdditionalSenseCodeQualifier0x57(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x58(
+static VOID OutputAdditionalSenseCodeQualifier0x58(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1955,7 +1955,7 @@ VOID OutputAdditionalSenseCodeQualifier0x58(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x59(
+static VOID OutputAdditionalSenseCodeQualifier0x59(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1968,7 +1968,7 @@ VOID OutputAdditionalSenseCodeQualifier0x59(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x5a(
+static VOID OutputAdditionalSenseCodeQualifier0x5a(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -1990,7 +1990,7 @@ VOID OutputAdditionalSenseCodeQualifier0x5a(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x5b(
+static VOID OutputAdditionalSenseCodeQualifier0x5b(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -2012,7 +2012,7 @@ VOID OutputAdditionalSenseCodeQualifier0x5b(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x5c(
+static VOID OutputAdditionalSenseCodeQualifier0x5c(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -2031,7 +2031,7 @@ VOID OutputAdditionalSenseCodeQualifier0x5c(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x5d(
+static VOID OutputAdditionalSenseCodeQualifier0x5d(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -2290,7 +2290,7 @@ VOID OutputAdditionalSenseCodeQualifier0x5d(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x5e(
+static VOID OutputAdditionalSenseCodeQualifier0x5e(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -2333,7 +2333,7 @@ VOID OutputAdditionalSenseCodeQualifier0x5e(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x63(
+static VOID OutputAdditionalSenseCodeQualifier0x63(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -2349,7 +2349,7 @@ VOID OutputAdditionalSenseCodeQualifier0x63(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x64(
+static VOID OutputAdditionalSenseCodeQualifier0x64(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -2365,7 +2365,7 @@ VOID OutputAdditionalSenseCodeQualifier0x64(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x65(
+static VOID OutputAdditionalSenseCodeQualifier0x65(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -2378,7 +2378,7 @@ VOID OutputAdditionalSenseCodeQualifier0x65(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x67(
+static VOID OutputAdditionalSenseCodeQualifier0x67(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -2391,7 +2391,7 @@ VOID OutputAdditionalSenseCodeQualifier0x67(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x68(
+static VOID OutputAdditionalSenseCodeQualifier0x68(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -2404,7 +2404,7 @@ VOID OutputAdditionalSenseCodeQualifier0x68(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x6f(
+static VOID OutputAdditionalSenseCodeQualifier0x6f(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -2438,7 +2438,7 @@ VOID OutputAdditionalSenseCodeQualifier0x6f(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x72(
+static VOID OutputAdditionalSenseCodeQualifier0x72(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -2472,7 +2472,7 @@ VOID OutputAdditionalSenseCodeQualifier0x72(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x73(
+static VOID OutputAdditionalSenseCodeQualifier0x73(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -2512,7 +2512,7 @@ VOID OutputAdditionalSenseCodeQualifier0x73(
 	}
 }
 
-VOID OutputAdditionalSenseCodeQualifier0x74(
+static VOID OutputAdditionalSenseCodeQualifier0x74(
 	BYTE byAscq
 ) {
 	switch (byAscq) {
@@ -2556,7 +2556,7 @@ VOID OutputAdditionalSenseCodeQualifier0x74(
 //  Direct Access Block Device (SBC-3)
 //  C/DVD Device (MMC-6)
 //  Optical Memory Block Device (SBC)
-VOID OutputAdditionalSenseCode(
+static VOID OutputAdditionalSenseCode(
 	BYTE byAsc,
 	BYTE byAscq
 ) {
@@ -2847,7 +2847,7 @@ VOID OutputAdditionalSenseCode(
 	OutputLog(standardError | fileMainError, "\n");
 }
 
-VOID OutputSenseKey(
+static VOID OutputSenseKey(
 	BYTE byKey
 ) {
 	switch (byKey) {
@@ -3005,7 +3005,7 @@ VOID OutputScsiAddress(
 		"\t    PathId: %u\n"
 		"\t  TargetId: %u\n"
 		"\t       Lun: %u\n"
-		, pDevice->address.Length
+		, (UINT)pDevice->address.Length
 		, pDevice->address.PortNumber
 		, pDevice->address.PathId
 		, pDevice->address.TargetId
@@ -3023,11 +3023,11 @@ VOID OutputStorageAdaptorDescriptor(
 		"\tMaximumTransferLength: %u (bytes)\n"
 		"\t MaximumPhysicalPages: %u\n"
 		"\t        AlignmentMask: %u "
-		, pAdapterDescriptor->Version
-		, pAdapterDescriptor->Size
-		, pAdapterDescriptor->MaximumTransferLength
-		, pAdapterDescriptor->MaximumPhysicalPages
-		, pAdapterDescriptor->AlignmentMask);
+		, (UINT)pAdapterDescriptor->Version
+		, (UINT)pAdapterDescriptor->Size
+		, (UINT)pAdapterDescriptor->MaximumTransferLength
+		, (UINT)pAdapterDescriptor->MaximumPhysicalPages
+		, (UINT)pAdapterDescriptor->AlignmentMask);
 	switch (pAdapterDescriptor->AlignmentMask) {
 	case 0:
 		OutputDriveLog("(Buffers must be aligned on BYTE boundaries)\n");
@@ -3122,7 +3122,7 @@ VOID OutputStorageAdaptorDescriptor(
 		pAdapterDescriptor->BusMinorVersion);
 }
 
-VOID OutputMediaType(
+static VOID OutputMediaType(
 	MEDIA_TYPE mType
 ) {
 	switch (mType) {
@@ -3210,7 +3210,7 @@ VOID OutputMediaType(
 	}
 }
 
-VOID OutputStorageMediaType(
+static VOID OutputStorageMediaType(
 	STORAGE_MEDIA_TYPE mType
 ) {
 	switch (mType) {
@@ -3409,7 +3409,7 @@ VOID OutputStorageMediaType(
 	}
 }
 
-VOID OutputDeviceType(
+static VOID OutputDeviceType(
 	DWORD deviceType
 ) {
 	switch (deviceType) {
@@ -3635,15 +3635,16 @@ VOID OutputDiskGeometry(
 			"\t  SectorsPerTrack: %u\n"
 			"\t   BytesPerSector: %u (Bytes)\n"
 			"\t--------------------------\n"
-			"\t         DiskSize: %lu (Bytes)\n\n"
-			, pGeom[i].Cylinders.u.LowPart
-			, pGeom[i].TracksPerCylinder
-			, pGeom[i].SectorsPerTrack
-			, pGeom[i].BytesPerSector
-			, dwDiskSize);
+			"\t         DiskSize: %u (Bytes)\n\n"
+			, (UINT)pGeom[i].Cylinders.u.LowPart
+			, (UINT)pGeom[i].TracksPerCylinder
+			, (UINT)pGeom[i].SectorsPerTrack
+			, (UINT)pGeom[i].BytesPerSector
+			, (UINT)dwDiskSize);
 	}
 }
 
+#if defined(_WIN32)
 VOID OutputDiskGeometryEx(
 	PDISK_GEOMETRY_EX pGeom
 ) {
@@ -3655,7 +3656,7 @@ VOID OutputDiskGeometryEx(
 		"\t SizeOfPartitionInfo: %u\n"
 		"\t      PartitionStyle: %d "
 		, pGeom->DiskSize.QuadPart
-		, partition->SizeOfPartitionInfo
+		, (UINT)partition->SizeOfPartitionInfo
 		, partition->PartitionStyle
 	);
 	if (partition->SizeOfPartitionInfo) {
@@ -3665,8 +3666,8 @@ VOID OutputDiskGeometryEx(
 				"(MBR)\n"
 				"\t           Signiture: %u\n"
 				"\t            CheckSum: %u\n"
-				, partition->Mbr.Signature
-				, partition->Mbr.CheckSum
+				, (UINT)partition->Mbr.Signature
+				, (UINT)partition->Mbr.CheckSum
 			);
 			break;
 		case PARTITION_STYLE_GPT:
@@ -3676,7 +3677,7 @@ VOID OutputDiskGeometryEx(
 				"\t        DiskId.Data2: %u\n"
 				"\t        DiskId.Data3: %u\n"
 				"\t        DiskId.Data4: %02x%02x%02x%02x%02x%02x%02x%02x\n"
-				, partition->Gpt.DiskId.Data1
+				, (UINT)partition->Gpt.DiskId.Data1
 				, partition->Gpt.DiskId.Data2
 				, partition->Gpt.DiskId.Data3
 				, partition->Gpt.DiskId.Data4[0], partition->Gpt.DiskId.Data4[1]
@@ -3697,7 +3698,7 @@ VOID OutputDiskGeometryEx(
 	OutputDiscLog(
 		"\t    SizeOfDetectInfo: %u\n"
 		"\t       DetectionType: %d "
-		, detection->SizeOfDetectInfo
+		, (UINT)detection->SizeOfDetectInfo
 		, detection->DetectionType
 	);
 	if (detection->SizeOfDetectInfo) {
@@ -3714,7 +3715,7 @@ VOID OutputDiskGeometryEx(
 				"\t            MaxHeads: %u\n"
 				"\t        NumberDrives: %u\n"
 				, detection->Int13.DriveSelect
-				, detection->Int13.MaxCylinders
+				, (UINT)detection->Int13.MaxCylinders
 				, detection->Int13.SectorsPerTrack
 				, detection->Int13.MaxHeads
 				, detection->Int13.NumberDrives
@@ -3733,9 +3734,9 @@ VOID OutputDiskGeometryEx(
 				"\t          ExReserved: %u\n"
 				, detection->ExInt13.ExBufferSize
 				, detection->ExInt13.ExFlags
-				, detection->ExInt13.ExCylinders
-				, detection->ExInt13.ExHeads
-				, detection->ExInt13.ExSectorsPerTrack
+				, (UINT)detection->ExInt13.ExCylinders
+				, (UINT)detection->ExInt13.ExHeads
+				, (UINT)detection->ExInt13.ExSectorsPerTrack
 				, detection->ExInt13.ExSectorsPerDrive
 				, detection->ExInt13.ExSectorSize
 				, detection->ExInt13.ExReserved
@@ -3746,20 +3747,20 @@ VOID OutputDiskGeometryEx(
 			break;
 		}
 	}
-
 }
+#endif
 
 VOID OutputRemovableDiskInfo(
 	PGET_MEDIA_TYPES pMedia
 ) {
 	OutputDiscLog(
 		OUTPUT_DHYPHEN_PLUS_STR("DEVICE_MEDIA_INFO")
-		"\t          DeviceType: %u ", pMedia->DeviceType
+		"\t          DeviceType: %u ", (UINT)pMedia->DeviceType
 	);
 	OutputDeviceType(pMedia->DeviceType);
 	OutputDiscLog(
 		"\t      MediaInfoCount: %u\n"
-		, pMedia->MediaInfoCount
+		, (UINT)pMedia->MediaInfoCount
 	);
 	for (DWORD i = 0; i < pMedia->MediaInfoCount; i++) {
 		// TODO: pMedia->MediaInfo[i].DeviceSpecific.TapeInfo
@@ -3767,7 +3768,7 @@ VOID OutputRemovableDiskInfo(
 		OutputDiscLog(
 			"\t           Cylinders: %u\n"
 			"\t           MediaType: %d "
-			, pMedia->MediaInfo[i].DeviceSpecific.RemovableDiskInfo.Cylinders.u.LowPart
+			, (UINT)pMedia->MediaInfo[i].DeviceSpecific.RemovableDiskInfo.Cylinders.u.LowPart
 			, mType
 		);
 		if (mType < DDS_4mm) {
@@ -3784,10 +3785,10 @@ VOID OutputRemovableDiskInfo(
 			"\t      BytesPerSector: %u\n"
 			"\t    NumberMediaSides: %u\n"
 			"\tMediaCharacteristics: 0x%08lx ("
-			, pMedia->MediaInfo[i].DeviceSpecific.RemovableDiskInfo.TracksPerCylinder
-			, pMedia->MediaInfo[i].DeviceSpecific.RemovableDiskInfo.SectorsPerTrack
-			, pMedia->MediaInfo[i].DeviceSpecific.RemovableDiskInfo.BytesPerSector
-			, pMedia->MediaInfo[i].DeviceSpecific.RemovableDiskInfo.NumberMediaSides
+			, (UINT)pMedia->MediaInfo[i].DeviceSpecific.RemovableDiskInfo.TracksPerCylinder
+			, (UINT)pMedia->MediaInfo[i].DeviceSpecific.RemovableDiskInfo.SectorsPerTrack
+			, (UINT)pMedia->MediaInfo[i].DeviceSpecific.RemovableDiskInfo.BytesPerSector
+			, (UINT)pMedia->MediaInfo[i].DeviceSpecific.RemovableDiskInfo.NumberMediaSides
 			, mc
 		);
 		if ((mc & MEDIA_ERASEABLE) == MEDIA_ERASEABLE) {

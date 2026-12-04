@@ -61,6 +61,28 @@ UINT PadSizeForVolDesc(
 	UINT uiSize
 );
 
+// count is the number of UTF-16 code units; capacity is in WCHAR elements.
+UINT16 ReadUtf16LE(
+	const BYTE* p
+);
+
+BOOL Utf16LEToWide(
+	const BYTE* src,
+	size_t count,
+	LPWCH dst,
+	size_t capacity
+);
+
+BOOL GetDoubleByteTextLength(
+	const CHAR* text,
+	size_t maxBytes,
+	size_t* length
+);
+
+BOOL IsIrregularUtf16CDText(
+	const BYTE* src
+);
+
 INT ConvertUnicodeToSjis(
 	LPCH pTmpText,
 	LPCH* bufShiftJis,

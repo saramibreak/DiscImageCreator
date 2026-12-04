@@ -17,6 +17,7 @@
 #include "convert.h"
 #include "get.h"
 #include "output.h"
+#include "outputScsiCmdLogforCD.h"
 #include "_external/NonStandardFunction.h"
 
 VOID OutputFsImageDosHeader(
@@ -45,7 +46,7 @@ VOID OutputFsImageDosHeader(
 		, pIdh->e_magic, pIdh->e_magic, pIdh->e_magic >> 8, pIdh->e_cblp, pIdh->e_cp
 		, pIdh->e_crlc, pIdh->e_cparhdr, pIdh->e_minalloc, pIdh->e_maxalloc
 		, pIdh->e_ss, pIdh->e_sp, pIdh->e_csum, pIdh->e_ip, pIdh->e_cs
-		, pIdh->e_lfarlc, pIdh->e_ovno, pIdh->e_oemid, pIdh->e_oeminfo, pIdh->e_lfanew
+		, pIdh->e_lfarlc, pIdh->e_ovno, pIdh->e_oemid, pIdh->e_oeminfo, (INT)pIdh->e_lfanew
 		);
 }
 
@@ -86,12 +87,12 @@ VOID OutputFsImageOS2Header(
 		"\t   Expected Windows version number: %04x\n"
 		, sizeof(IMAGE_OS2_HEADER)
 		, pIoh->ne_magic, pIoh->ne_magic, pIoh->ne_magic >> 8, pIoh->ne_ver
-		, pIoh->ne_rev, pIoh->ne_enttab, pIoh->ne_cbenttab, pIoh->ne_crc
+		, pIoh->ne_rev, pIoh->ne_enttab, pIoh->ne_cbenttab, (INT)pIoh->ne_crc
 		, pIoh->ne_flags, pIoh->ne_autodata, pIoh->ne_heap, pIoh->ne_stack
-		, pIoh->ne_csip, pIoh->ne_sssp, pIoh->ne_cseg, pIoh->ne_cmod
+		, (INT)pIoh->ne_csip, (INT)pIoh->ne_sssp, pIoh->ne_cseg, pIoh->ne_cmod
 		, pIoh->ne_cbnrestab, pIoh->ne_segtab, pIoh->ne_rsrctab
 		, pIoh->ne_restab, pIoh->ne_modtab, pIoh->ne_imptab
-		, pIoh->ne_nrestab, pIoh->ne_cmovent, pIoh->ne_align, pIoh->ne_cres
+		, (INT)pIoh->ne_nrestab, pIoh->ne_cmovent, pIoh->ne_align, pIoh->ne_cres
 		, pIoh->ne_exetyp, pIoh->ne_flagsothers, pIoh->ne_pretthunks
 		, pIoh->ne_psegrefbytes, pIoh->ne_swaparea, pIoh->ne_expver
 		);
@@ -109,7 +110,7 @@ VOID OutputFsImageNtHeader(
 		"\t\t========== FileHeader ==========\n"
 		"\t\t\t             Machine: %04x "
 		, sizeof(IMAGE_NT_HEADERS32)
-		, pInh->Signature, (CHAR)pInh->Signature, (CHAR)(pInh->Signature >> 8)
+		, (UINT)pInh->Signature, (CHAR)pInh->Signature, (CHAR)(pInh->Signature >> 8)
 		, pInh->FileHeader.Machine
 	);
 	switch (pInh->FileHeader.Machine) {
@@ -208,9 +209,9 @@ VOID OutputFsImageNtHeader(
 		"\t\t\tSizeOfOptionalHeader: %04x\n"
 		"\t\t\t     Characteristics: %04x\n"
 		, pInh->FileHeader.NumberOfSections
-		, pInh->FileHeader.TimeDateStamp, szTime
-		, pInh->FileHeader.PointerToSymbolTable
-		, pInh->FileHeader.NumberOfSymbols, pInh->FileHeader.SizeOfOptionalHeader
+		, (UINT)pInh->FileHeader.TimeDateStamp, szTime
+		, (UINT)pInh->FileHeader.PointerToSymbolTable
+		, (UINT)pInh->FileHeader.NumberOfSymbols, pInh->FileHeader.SizeOfOptionalHeader
 		, pInh->FileHeader.Characteristics
 	);
 	if ((pInh->FileHeader.Characteristics & IMAGE_FILE_RELOCS_STRIPPED) == IMAGE_FILE_RELOCS_STRIPPED) {
@@ -285,16 +286,16 @@ VOID OutputFsImageNtHeader(
 		"\t\t\t                   CheckSum: %08x\n"
 		"\t\t\t                  Subsystem: %04x "
 		, pInh->OptionalHeader.Magic, pInh->OptionalHeader.MajorLinkerVersion
-		, pInh->OptionalHeader.MinorLinkerVersion, pInh->OptionalHeader.SizeOfCode
-		, pInh->OptionalHeader.SizeOfInitializedData, pInh->OptionalHeader.SizeOfUninitializedData
-		, pInh->OptionalHeader.AddressOfEntryPoint, pInh->OptionalHeader.BaseOfCode
-		, pInh->OptionalHeader.BaseOfData, pInh->OptionalHeader.ImageBase
-		, pInh->OptionalHeader.SectionAlignment, pInh->OptionalHeader.FileAlignment
+		, pInh->OptionalHeader.MinorLinkerVersion, (UINT)pInh->OptionalHeader.SizeOfCode
+		, (UINT)pInh->OptionalHeader.SizeOfInitializedData, (UINT)pInh->OptionalHeader.SizeOfUninitializedData
+		, (UINT)pInh->OptionalHeader.AddressOfEntryPoint, (UINT)pInh->OptionalHeader.BaseOfCode
+		, (UINT)pInh->OptionalHeader.BaseOfData, (UINT)pInh->OptionalHeader.ImageBase
+		, (UINT)pInh->OptionalHeader.SectionAlignment, (UINT)pInh->OptionalHeader.FileAlignment
 		, pInh->OptionalHeader.MajorOperatingSystemVersion, pInh->OptionalHeader.MinorOperatingSystemVersion
 		, pInh->OptionalHeader.MajorImageVersion, pInh->OptionalHeader.MinorImageVersion
 		, pInh->OptionalHeader.MajorSubsystemVersion, pInh->OptionalHeader.MinorSubsystemVersion
-		, pInh->OptionalHeader.Win32VersionValue, pInh->OptionalHeader.SizeOfImage
-		, pInh->OptionalHeader.SizeOfHeaders, pInh->OptionalHeader.CheckSum
+		, (UINT)pInh->OptionalHeader.Win32VersionValue, (UINT)pInh->OptionalHeader.SizeOfImage
+		, (UINT)pInh->OptionalHeader.SizeOfHeaders, (UINT)pInh->OptionalHeader.CheckSum
 		, pInh->OptionalHeader.Subsystem
 	);
 
@@ -397,9 +398,9 @@ VOID OutputFsImageNtHeader(
 		"\t\t\t           SizeOfHeapCommit: %08x\n"
 		"\t\t\t                LoaderFlags: %08x\n"
 		"\t\t\t        NumberOfRvaAndSizes: %08x\n"
-		, pInh->OptionalHeader.SizeOfStackReserve, pInh->OptionalHeader.SizeOfStackCommit
-		, pInh->OptionalHeader.SizeOfHeapReserve, pInh->OptionalHeader.SizeOfHeapCommit
-		, pInh->OptionalHeader.LoaderFlags, pInh->OptionalHeader.NumberOfRvaAndSizes
+		, (UINT)pInh->OptionalHeader.SizeOfStackReserve, (UINT)pInh->OptionalHeader.SizeOfStackCommit
+		, (UINT)pInh->OptionalHeader.SizeOfHeapReserve, (UINT)pInh->OptionalHeader.SizeOfHeapCommit
+		, (UINT)pInh->OptionalHeader.LoaderFlags, (UINT)pInh->OptionalHeader.NumberOfRvaAndSizes
 		);
 	for (INT i = 0; i < IMAGE_NUMBEROF_DIRECTORY_ENTRIES; i++) {
 		switch (i) {
@@ -455,19 +456,25 @@ VOID OutputFsImageNtHeader(
 		OutputVolDescLog(
 			"\t\t\t\t         VirtualAddress: %08x\n"
 			"\t\t\t\t                   Size: %08x\n"
-			, pInh->OptionalHeader.DataDirectory[i].VirtualAddress
-			, pInh->OptionalHeader.DataDirectory[i].Size
+			, (UINT)pInh->OptionalHeader.DataDirectory[i].VirtualAddress
+			, (UINT)pInh->OptionalHeader.DataDirectory[i].Size
 		);
 	}
 }
 
 VOID OutputExportDirectory(
 	LPBYTE lpBuf,
-	DWORD dwBufSize,
-	DWORD dwExportVirtualAddress,
-	DWORD dwOfs
+	size_t stBufSize,
+	UINT uiExportVirtualAddress,
+	UINT uiOfs
 ) {
-	PIMAGE_EXPORT_DIRECTORY exp = (PIMAGE_EXPORT_DIRECTORY)&lpBuf[dwOfs];
+	IMAGE_EXPORT_DIRECTORY exportDir = {};
+	if (uiOfs > stBufSize ||
+		stBufSize - uiOfs < sizeof(IMAGE_EXPORT_DIRECTORY)) {
+		return;
+	}
+	memcpy(&exportDir, lpBuf + uiOfs, sizeof(exportDir));
+	PIMAGE_EXPORT_DIRECTORY exp = &exportDir;
 	_TCHAR szTime[32] = {};
 	GetTimeStamp(szTime, sizeof(szTime), exp->TimeDateStamp);
 
@@ -478,14 +485,14 @@ VOID OutputExportDirectory(
 		"\t\t         MajorVersion: %04x\n"
 		"\t\t         MinorVersion: %04x\n"
 		"\t\t                 Name: %08x"
-		, exp->Characteristics, exp->TimeDateStamp, szTime
-		, exp->MajorVersion, exp->MinorVersion, exp->Name
+		, (UINT)exp->Characteristics, (UINT)exp->TimeDateStamp, szTime
+		, exp->MajorVersion, exp->MinorVersion, (UINT)exp->Name
 	);
 
-	DWORD dwVaOfs = dwExportVirtualAddress - dwOfs;
-	DWORD dwNameOfs = exp->Name - dwVaOfs;
-	if (dwBufSize < dwNameOfs) {
-		OutputVolDescLog("Offset is over the bufsize when Name of IMAGE_EXPORT_DIRECTORY is outputted [%lu < %lu][L:%d]\n", dwBufSize, dwNameOfs, __LINE__);
+	UINT uiVaOfs = uiExportVirtualAddress - uiOfs;
+	UINT uiNameOfs = exp->Name - uiVaOfs;
+	if (stBufSize < uiNameOfs) {
+		OutputVolDescLog("Offset is over the bufsize when Name of IMAGE_EXPORT_DIRECTORY is outputted [%zu < %u][L:%d]\n", stBufSize, uiNameOfs, __LINE__);
 		return;
 	}
 	OutputVolDescLog(
@@ -496,43 +503,43 @@ VOID OutputExportDirectory(
 		"\t\t   AddressOfFunctions: %08x\n"
 		"\t\t       AddressOfNames: %08x\n"
 		"\t\tAddressOfNameOrdinals: %08x\n"
-		, &lpBuf[dwNameOfs], exp->Base
-		, exp->NumberOfFunctions, exp->NumberOfNames
-		, exp->AddressOfFunctions, exp->AddressOfNames
-		, exp->AddressOfNameOrdinals
+		, &lpBuf[uiNameOfs], (UINT)exp->Base
+		, (UINT)exp->NumberOfFunctions, (UINT)exp->NumberOfNames
+		, (UINT)exp->AddressOfFunctions, (UINT)exp->AddressOfNames
+		, (UINT)exp->AddressOfNameOrdinals
 	);
-	DWORD dwFuncAddr = exp->AddressOfFunctions - dwVaOfs;
-	DWORD dwNameAddr = exp->AddressOfNames - dwVaOfs;
-	DWORD dwNameOrdinal = exp->AddressOfNameOrdinals - dwVaOfs;
+	UINT uiFuncAddr = exp->AddressOfFunctions - uiVaOfs;
+	UINT uiNameAddr = exp->AddressOfNames - uiVaOfs;
+	UINT uiNameOrdinal = exp->AddressOfNameOrdinals - uiVaOfs;
 
-	for (DWORD i = 0, j = 0, k = 0; i < exp->NumberOfFunctions; i++, j += 2, k += 4) {
-		if (dwBufSize < dwFuncAddr + 3 + k) {
-			OutputVolDescLog("Offset is over the bufsize [%lu < %lu][L:%d]\n", dwBufSize, dwFuncAddr + 3 + k, __LINE__);
+	for (UINT i = 0, j = 0, k = 0; i < exp->NumberOfFunctions; i++, j += 2, k += 4) {
+		if (stBufSize < uiFuncAddr + 3 + k) {
+			OutputVolDescLog("Offset is over the bufsize [%zu < %u][L:%d]\n", stBufSize, uiFuncAddr + 3 + k, __LINE__);
 			return;
 		}
 		OutputVolDescLog(
 			"\t\t\tRelativeVirtualAddress: %08lx"
-			, MAKEDWORD(MAKEWORD(lpBuf[dwFuncAddr + k], lpBuf[dwFuncAddr + 1 + k])
-				, MAKEWORD(lpBuf[dwFuncAddr + 2 + k], lpBuf[dwFuncAddr + 3 + k]))
+			, MAKEDWORD(MAKEWORD(lpBuf[uiFuncAddr + k], lpBuf[uiFuncAddr + 1 + k])
+				, MAKEWORD(lpBuf[uiFuncAddr + 2 + k], lpBuf[uiFuncAddr + 3 + k]))
 		);
 		if (exp->NumberOfNames != 0) {
-			if (dwBufSize < dwNameAddr + 3 + k) {
-				OutputVolDescLog(", Offset is over the bufsize [%lu < %lu][L:%d]\n", dwBufSize, dwNameAddr + 3 + k, __LINE__);
+			if (stBufSize < uiNameAddr + 3 + k) {
+				OutputVolDescLog(", Offset is over the bufsize [%zu < %u][L:%d]\n", stBufSize, uiNameAddr + 3 + k, __LINE__);
 				return;
 			}
-			if (dwBufSize < dwNameOrdinal + 1 + j) {
-				OutputVolDescLog(", Offset is over the bufsize [%lu < %lu][L:%d]\n", dwBufSize, dwNameOrdinal + j + 1, __LINE__);
+			if (stBufSize < uiNameOrdinal + 1 + j) {
+				OutputVolDescLog(", Offset is over the bufsize [%zu < %u][L:%d]\n", stBufSize, uiNameOrdinal + j + 1, __LINE__);
 				return;
 			}
-			DWORD dwName = MAKEDWORD(MAKEWORD(lpBuf[dwNameAddr + k], lpBuf[dwNameAddr + 1 + k])
-				, MAKEWORD(lpBuf[dwNameAddr + 2 + k], lpBuf[dwNameAddr + 3 + k])) - dwVaOfs;
-			if (dwBufSize < dwName) {
-				OutputVolDescLog(", Offset is over the bufsize [%lu < %lu][L:%d]\n", dwBufSize, dwName, __LINE__);
+			UINT uiName = MAKEUINT(MAKEWORD(lpBuf[uiNameAddr + k], lpBuf[uiNameAddr + 1 + k])
+				, MAKEWORD(lpBuf[uiNameAddr + 2 + k], lpBuf[uiNameAddr + 3 + k])) - uiVaOfs;
+			if (stBufSize < uiName) {
+				OutputVolDescLog(", Offset is over the bufsize [%zu < %u][L:%d]\n", stBufSize, uiName, __LINE__);
 				return;
 			}
 			OutputVolDescLog(
-				", Ordinal: %04x, Name: %08lx (%" CHARWIDTH "s)"
-				, MAKEWORD(lpBuf[dwNameOrdinal + j], lpBuf[dwNameOrdinal + 1 + j]), dwName, &lpBuf[dwName]
+				", Ordinal: %04x, Name: %08x (%" CHARWIDTH "s)"
+				, MAKEWORD(lpBuf[uiNameOrdinal + j], lpBuf[uiNameOrdinal + 1 + j]), uiName, &lpBuf[uiName]
 			);
 		}
 		OutputVolDescLog("\n");
@@ -541,25 +548,31 @@ VOID OutputExportDirectory(
 
 VOID OutputImportDirectory(
 	LPBYTE lpBuf,
-	DWORD dwBufSize,
-	DWORD dwImportVirtualAddress,
-	DWORD dwOfs
+	size_t stBufSize,
+	UINT uiImportVirtualAddress,
+	UINT uiOfs
 ) {
-	PIMAGE_IMPORT_DESCRIPTOR imp = (PIMAGE_IMPORT_DESCRIPTOR)&lpBuf[dwOfs];
+	IMAGE_IMPORT_DESCRIPTOR importDesc = {};
+	if (uiOfs > stBufSize ||
+		stBufSize - uiOfs < sizeof(importDesc)) {
+		return;
+	}
+	memcpy(&importDesc, lpBuf + uiOfs, sizeof(importDesc));
+	PIMAGE_IMPORT_DESCRIPTOR imp = &importDesc;
 	_TCHAR szTime[32] = {};
 	GetTimeStamp(szTime, sizeof(szTime), imp->TimeDateStamp);
-	DWORD dwVaOfs = dwImportVirtualAddress - dwOfs;
+	UINT uiVaOfs = uiImportVirtualAddress - uiOfs;
 
 	size_t stDescOfs = 0;
 	INT nDllNum = 0;
 	while (imp->Characteristics != 0) {
 		OutputVolDescLog(
 			"\t========== IMAGE_IMPORT_DESCRIPTOR %d ==========\n"
-			"\t\tOriginalFirstThunk: %08x\n", ++nDllNum, imp->OriginalFirstThunk
+			"\t\tOriginalFirstThunk: %08x\n", ++nDllNum, (UINT)imp->OriginalFirstThunk
 		);
-		DWORD dwTmpOfs = imp->Name - dwVaOfs;
-		if (dwBufSize < dwTmpOfs) {
-			OutputVolDescLog("Offset is over the bufsize [%lu < %lu][L:%d]\n", dwBufSize, dwTmpOfs, __LINE__);
+		UINT uiTmpOfs = imp->Name - uiVaOfs;
+		if (stBufSize < uiTmpOfs) {
+			OutputVolDescLog("Offset is over the bufsize [%zu < %u][L:%d]\n", stBufSize, uiTmpOfs, __LINE__);
 			break;
 		}
 		OutputVolDescLog(
@@ -567,51 +580,70 @@ VOID OutputImportDirectory(
 			"\t\t    ForwarderChain: %08x\n"
 			"\t\t              Name: %08x (%" CHARWIDTH "s)\n"
 			"\t\t        FirstThunk: %08x\n"
-			, imp->TimeDateStamp, szTime, imp->ForwarderChain
-			, imp->Name, &lpBuf[dwTmpOfs], imp->FirstThunk
+			, (UINT)imp->TimeDateStamp, szTime, (UINT)imp->ForwarderChain
+			, (UINT)imp->Name, &lpBuf[uiTmpOfs], (UINT)imp->FirstThunk
 		);
 
-		dwTmpOfs = imp->OriginalFirstThunk - dwVaOfs;
-		for (INT i = 0; ; i += 4) {
-			if (dwBufSize < dwTmpOfs + 3 + i) {
+		uiTmpOfs = imp->OriginalFirstThunk - uiVaOfs;
+		for (UINT i = 0; ; i += 4) {
+			if (uiTmpOfs > stBufSize ||
+				i > stBufSize - uiTmpOfs ||
+				stBufSize - uiTmpOfs - i < 4) {
 				break;
 			}
-			DWORD dwAddr = MAKEDWORD(MAKEWORD(lpBuf[dwTmpOfs + i], lpBuf[dwTmpOfs + 1 + i])
-				, MAKEWORD(lpBuf[dwTmpOfs + 2 + i], lpBuf[dwTmpOfs + 3 + i])) - dwVaOfs;
-			if (dwAddr == 0 || dwBufSize < dwAddr) {
+			UINT uiAddr = MAKEUINT(MAKEWORD(lpBuf[uiTmpOfs + i], lpBuf[uiTmpOfs + 1 + i])
+				, MAKEWORD(lpBuf[uiTmpOfs + 2 + i], lpBuf[uiTmpOfs + 3 + i])) - uiVaOfs;
+			if (uiAddr >= stBufSize || stBufSize - uiAddr <= 2) {
 				break;
 			}
-			PIMAGE_IMPORT_BY_NAME byname = (PIMAGE_IMPORT_BY_NAME)&lpBuf[dwAddr];
+			// IMAGE_IMPORT_BY_NAME
+			WORD wHint = MAKEWORD(lpBuf[uiAddr], lpBuf[uiAddr + 1]);
+			LPBYTE lpName = lpBuf + uiAddr + 2;
+
+			if (!memchr(lpName, 0, stBufSize - uiAddr - 2)) {
+				break;
+			}
+
 			OutputVolDescLog(
-				"\t\t\tRelativeVirtualAddress: %08lx, Hint: %04x, Name: %" CHARWIDTH "s\n"
-				, dwAddr, byname->Hint, byname->Name
+				"\t\t\tRelativeVirtualAddress: %08x, Hint: %04x, Name: %" CHARWIDTH "s\n"
+				, uiAddr, wHint, (LPCCH)lpName
 			);
 		}
 		stDescOfs += sizeof(IMAGE_IMPORT_DESCRIPTOR);
-		dwTmpOfs = dwOfs + stDescOfs;
-		if (dwBufSize < dwTmpOfs) {
-			OutputVolDescLog("Offset is over the bufsize [%lu < %lu][L:%d]\n", dwBufSize, dwTmpOfs, __LINE__);
+		size_t stTmpOfs = uiOfs + stDescOfs;
+		if (stBufSize < stTmpOfs) {
+			OutputVolDescLog("Offset is over the bufsize [%zu < %zu][L:%d]\n", stBufSize, stTmpOfs, __LINE__);
 			break;
 		}
-		imp = (PIMAGE_IMPORT_DESCRIPTOR)&lpBuf[dwTmpOfs];
+		if (stTmpOfs > stBufSize ||
+			stBufSize - stTmpOfs < sizeof(importDesc)) {
+			break;
+		}
+		memcpy(&importDesc, lpBuf + stTmpOfs, sizeof(importDesc));
 	}
 }
 
 VOID OutputResourceDirectory(
 	LPBYTE lpBuf,
-	DWORD dwBufSize,
-	DWORD dwResourceVirtualAddress,
-	DWORD dwOfs,
-	DWORD dwOfsToDir,
+	size_t stBufSize,
+	UINT uiResourceVirtualAddress,
+	UINT uiOfs,
+	UINT uiOfsToDir,
 	LPWCH lpwszFileVer,
 	_TCHAR* pTab
 ) {
-	DWORD dwTmpOfs = dwOfs + dwOfsToDir;
-	if (dwBufSize < dwTmpOfs) {
-		OutputVolDescLog("Offset is over the bufsize [%lu < %lu][L:%d]\n", dwBufSize, dwTmpOfs, __LINE__);
+	size_t stTmpOfs = uiOfs + uiOfsToDir;
+	if (stBufSize < stTmpOfs) {
+		OutputVolDescLog("Offset is over the bufsize [%zu < %zu][L:%d]\n", stBufSize, stTmpOfs, __LINE__);
 		return;
 	}
-	PIMAGE_RESOURCE_DIRECTORY res = (PIMAGE_RESOURCE_DIRECTORY)&lpBuf[dwTmpOfs];
+	IMAGE_RESOURCE_DIRECTORY resourceDir = {};
+	if (stTmpOfs > stBufSize ||
+		stBufSize - stTmpOfs < sizeof(resourceDir)) {
+		return;
+	}
+	memcpy(&resourceDir, lpBuf + stTmpOfs, sizeof(resourceDir));
+	PIMAGE_RESOURCE_DIRECTORY res = &resourceDir;
 	_TCHAR szTime[32] = {};
 	GetTimeStamp(szTime, sizeof(szTime), res->TimeDateStamp);
 
@@ -623,18 +655,24 @@ VOID OutputResourceDirectory(
 		"%s\t         MinorVersion: %04x\n"
 		"%s\t NumberOfNamedEntries: %04x\n"
 		"%s\t    NumberOfIdEntries: %04x\n"
-		, pTab, pTab, res->Characteristics, pTab, res->TimeDateStamp, szTime
+		, pTab, pTab, (UINT)res->Characteristics, pTab, (UINT)res->TimeDateStamp, szTime
 		, pTab, res->MajorVersion, pTab, res->MinorVersion
 		, pTab, res->NumberOfNamedEntries, pTab, res->NumberOfIdEntries
 	);
 
 	for (WORD i = 0; i < res->NumberOfIdEntries; i++) {
-		dwTmpOfs = dwOfs + dwOfsToDir + sizeof(IMAGE_RESOURCE_DIRECTORY) + sizeof(IMAGE_RESOURCE_DIRECTORY_ENTRY) * i;
-		if (dwBufSize < dwTmpOfs) {
-			OutputVolDescLog("Offset is over the bufsize [%lu < %lu][L:%d]\n", dwBufSize, dwTmpOfs, __LINE__);
+		stTmpOfs = uiOfs + uiOfsToDir + sizeof(IMAGE_RESOURCE_DIRECTORY) + sizeof(IMAGE_RESOURCE_DIRECTORY_ENTRY) * i;
+		if (stBufSize < stTmpOfs) {
+			OutputVolDescLog("Offset is over the bufsize [%zu < %zu][L:%d]\n", stBufSize, stTmpOfs, __LINE__);
 			return;
 		}
-		PIMAGE_RESOURCE_DIRECTORY_ENTRY dir = (PIMAGE_RESOURCE_DIRECTORY_ENTRY)&lpBuf[dwTmpOfs];
+		IMAGE_RESOURCE_DIRECTORY_ENTRY dirEntry = {};
+		if (stTmpOfs > stBufSize ||
+			stBufSize - stTmpOfs < sizeof(dirEntry)) {
+			return;
+		}
+		memcpy(&dirEntry, lpBuf + stTmpOfs, sizeof(dirEntry));
+		PIMAGE_RESOURCE_DIRECTORY_ENTRY dir = &dirEntry;
 		if (dir->DataIsDirectory) {
 			OutputVolDescLog(
 				"%s========== IMAGE_RESOURCE_DIRECTORY_ENTRY %d ==========\n", pTab, i + 1
@@ -647,14 +685,14 @@ VOID OutputResourceDirectory(
 		}
 
 		if (dir->NameIsString) {
-			dwTmpOfs = dwOfs + dir->NameOffset;
-			if (dwBufSize < dwTmpOfs) {
-				OutputVolDescLog("Offset is over the bufsize [%lu < %lu][L:%d]\n", dwBufSize, dwTmpOfs, __LINE__);
+			stTmpOfs = uiOfs + dir->NameOffset;
+			if (stBufSize < stTmpOfs) {
+				OutputVolDescLog("Offset is over the bufsize [%zu < %zu][L:%d]\n", stBufSize, stTmpOfs, __LINE__);
 				return;
 			}
 			OutputVolDescLog(
 				"%s\t                 Name: %08x (%" CHARWIDTH "s)\n"
-				, pTab, dir->Name, &lpBuf[dwTmpOfs]
+				, pTab, (UINT)dir->Name, &lpBuf[stTmpOfs]
 			);
 		}
 		else {
@@ -664,41 +702,47 @@ VOID OutputResourceDirectory(
 
 		if (dir->DataIsDirectory) {
 			OutputVolDescLog(
-				"%s\t    OffsetToDirectory: %08x\n", pTab, dir->OffsetToDirectory);
+				"%s\t    OffsetToDirectory: %08x\n", pTab, (UINT)dir->OffsetToDirectory);
 			size_t idx = _tcslen(&pTab[0]);
 			pTab[idx] = _T('\t');
-			OutputResourceDirectory(lpBuf, dwBufSize, dwResourceVirtualAddress, dwOfs, dir->OffsetToDirectory, lpwszFileVer, pTab);
+			OutputResourceDirectory(lpBuf, stBufSize, uiResourceVirtualAddress, uiOfs, dir->OffsetToDirectory, lpwszFileVer, pTab);
 			pTab[idx] = 0;
 		}
 		else {
-			dwTmpOfs = dwOfs + dir->OffsetToData;
-			if (dwBufSize < dwTmpOfs) {
-				OutputVolDescLog("Offset is over the bufsize [%lu < %lu][L:%d]\n", dwBufSize, dwTmpOfs, __LINE__);
+			stTmpOfs = uiOfs + dir->OffsetToData;
+			if (stBufSize < stTmpOfs) {
+				OutputVolDescLog("Offset is over the bufsize [%zu < %zu][L:%d]\n", stBufSize, stTmpOfs, __LINE__);
 				return;
 			}
-			PIMAGE_RESOURCE_DATA_ENTRY data = (PIMAGE_RESOURCE_DATA_ENTRY)&lpBuf[dwTmpOfs];
+			IMAGE_RESOURCE_DATA_ENTRY dataEntry = {};
+			if (stTmpOfs > stBufSize ||
+				stBufSize - stTmpOfs < sizeof(dataEntry)) {
+				return;
+			}
+			memcpy(&dataEntry, lpBuf + stTmpOfs, sizeof(dataEntry));
+			PIMAGE_RESOURCE_DATA_ENTRY data = &dataEntry;
 			OutputVolDescLog(
 				"%s\t    OffsetToDataEntry: %08x\n"
 				"%s\t         OffsetToData: %08x\n"
 				"%s\t                 Size: %08x\n"
 				"%s\t             CodePage: %08x\n"
-				, pTab, dir->OffsetToData, pTab, data->OffsetToData, pTab, data->Size, pTab, data->CodePage
+				, pTab, (UINT)dir->OffsetToData, pTab, (UINT)data->OffsetToData, pTab, (UINT)data->Size, pTab, (UINT)data->CodePage
 			);
-			dwTmpOfs = dwOfs + data->OffsetToData - dwResourceVirtualAddress;
-			if (dwBufSize < dwTmpOfs) {
-				OutputVolDescLog("Offset is over the bufsize [%lu < %lu][L:%d]\n", dwBufSize, dwTmpOfs, __LINE__);
+			stTmpOfs = uiOfs + data->OffsetToData - uiResourceVirtualAddress;
+			if (stBufSize < stTmpOfs) {
+				OutputVolDescLog("Offset is over the bufsize [%zu < %zu][L:%d]\n", stBufSize, stTmpOfs, __LINE__);
 				return;
 			}
-			PFILE_VERSIONINFO finfo = (PFILE_VERSIONINFO)&lpBuf[dwTmpOfs];
+			PFILE_VERSIONINFO finfo = (PFILE_VERSIONINFO)&lpBuf[stTmpOfs];
 			if (!wcsncmp(finfo->ver.szKey, L"VS_VERSION_INFO", 15)) {
-				LONG lOfs = 0;
+				size_t stOfs = 0;
 				do {
-					dwTmpOfs = dwOfs + data->OffsetToData - dwResourceVirtualAddress + sizeof(FILE_VERSIONINFO) + lOfs;
-					if (dwBufSize < dwTmpOfs) {
-						OutputVolDescLog("Offset is over the bufsize [%lu < %lu][L:%d]\n", dwBufSize, dwTmpOfs, __LINE__);
+					stTmpOfs = uiOfs + data->OffsetToData - uiResourceVirtualAddress + sizeof(FILE_VERSIONINFO) + stOfs;
+					if (stBufSize < stTmpOfs) {
+						OutputVolDescLog("Offset is over the bufsize [%zu < %zu][L:%d]\n", stBufSize, stTmpOfs, __LINE__);
 						return;
 					}
-					PString pstr = (PString)&lpBuf[dwTmpOfs];
+					PString pstr = (PString)&lpBuf[stTmpOfs];
 					if (!wcsncmp(pstr->szKey, L"VarFileInfo", 11) ||
 						pstr->wLength == 0) {
 						break;
@@ -723,14 +767,14 @@ VOID OutputResourceDirectory(
 							}
 						}
 					}
-					lOfs += pstr->wLength + (pstr->wLength % sizeof(DWORD));
-				} while (lOfs < finfo->st.wLength);
+					stOfs += (pstr->wLength + 3U) & ~3U;
+				} while (stOfs < finfo->st.wLength);
 			}
 		}
 	}
 }
 
-BOOL IsKnownSectionName(
+static BOOL IsKnownSectionName(
 	LPCCH lpName
 ) {
 	if (strcasestr(lpName, "bss") ||
@@ -794,9 +838,9 @@ VOID OutputFsImageSectionHeader(
 		"\t NumberOfLinenumbers: %04x\n"
 		"\t     Characteristics: %08x\n"
 		, sizeof(IMAGE_SECTION_HEADER), pIsh->Name
-		, pIsh->Misc.VirtualSize, pIsh->VirtualAddress, pIsh->SizeOfRawData, pIsh->PointerToRawData
-		, pIsh->PointerToRelocations, pIsh->PointerToLinenumbers, pIsh->NumberOfRelocations
-		, pIsh->NumberOfLinenumbers, pIsh->Characteristics
+		, (UINT)pIsh->Misc.VirtualSize, (UINT)pIsh->VirtualAddress, (UINT)pIsh->SizeOfRawData, (UINT)pIsh->PointerToRawData
+		, (UINT)pIsh->PointerToRelocations, (UINT)pIsh->PointerToLinenumbers, pIsh->NumberOfRelocations
+		, pIsh->NumberOfLinenumbers, (UINT)pIsh->Characteristics
 	);
 	if ((pIsh->Characteristics & IMAGE_SCN_TYPE_NO_PAD) == IMAGE_SCN_TYPE_NO_PAD) {
 		OutputVolDescLog(
@@ -1036,14 +1080,14 @@ VOID OutputSecuRomDllDescrambledHeader(
 		, ver
 		, lpBuf[16 + i] ^ scrTbl[16], lpBuf[17 + i] ^ scrTbl[17], lpBuf[18 + i] ^ scrTbl[18], lpBuf[19 + i] ^ scrTbl[19]
 	);
-	for (INT k = 3, j = 0; k < 12; k++, j += 2) {
+	for (UINT k = 3, j = 0; k < 12; k++, j += 2) {
 		OutputVolDescLog(
-			"\t\tSecuROM Sector[%02d]: %5u (%04x)\n"
+			"\t\tSecuROM Sector[%02u]: %5u (%04x)\n"
 			, k, MAKEWORD(lpBuf[20 + i + j] ^ scrTbl[20 + j], lpBuf[21 + i + j] ^ scrTbl[21 + j])
 			, MAKEWORD(lpBuf[20 + i + j] ^ scrTbl[20 + j], lpBuf[21 + i + j] ^ scrTbl[21 + j])
 		);
 	};
-	for (INT m = 0, j = 0; m < 13; m++, j += 2) {
+	for (UINT m = 0, j = 0; m < 13; m++, j += 2) {
 		OutputVolDescLog(
 			"\t\tUnknown Value: %5u (%04x)\n"
 			, MAKEWORD(lpBuf[38 + i + j] ^ scrTbl[38 + j], lpBuf[39 + i + j] ^ scrTbl[39 + j])
@@ -1051,8 +1095,8 @@ VOID OutputSecuRomDllDescrambledHeader(
 		);
 	}
 	CHAR str[10] = {};
-	for (INT m = 0, j = 0; m < 10; m++, j++) {
-		str[m] = lpBuf[64 + i + j] ^ scrTbl[64 + j];
+	for (UINT m = 0, j = 0; m < 10; m++, j++) {
+		str[m] = (CHAR)(lpBuf[64 + i + j] ^ scrTbl[64 + j]);
 	}
 	OutputVolDescLog(
 		"\t\tUnknown String: %.10" CHARWIDTH "s\n", &str[0]
@@ -1062,7 +1106,7 @@ VOID OutputSecuRomDllDescrambledHeader(
 		, MAKEUINT(MAKEWORD(lpBuf[82 + i], lpBuf[83 + i]), MAKEWORD(lpBuf[84 + i], lpBuf[85 + i]))
 		, MAKEUINT(MAKEWORD(lpBuf[82 + i], lpBuf[83 + i]), MAKEWORD(lpBuf[84 + i], lpBuf[85 + i]))
 	);
-	for (INT m = 0, j = 0; m < 20; m++, j += 2) {
+	for (UINT m = 0, j = 0; m < 20; m++, j += 2) {
 		OutputVolDescLog(
 			"\t\tUnknown Value: %5u (%04x)\n"
 			, MAKEWORD(lpBuf[86 + i + j], lpBuf[87 + i + j])
@@ -1214,56 +1258,74 @@ VOID OutputSecuRomDllHeader(
 
 VOID OutputSint16(
 	LPBYTE lpBuf,
-	INT nOfsOf16dll
+	UINT uiOfsOf16dll
 ) {
 	OutputVolDescLog(OUTPUT_DHYPHEN_PLUS_STR("SIntf16.dll"));
-	PIMAGE_DOS_HEADER pIDh2 = (PIMAGE_DOS_HEADER)&lpBuf[nOfsOf16dll];
+	IMAGE_DOS_HEADER IDh2 = {};
+	memcpy(&IDh2, lpBuf + uiOfsOf16dll, sizeof(IDh2));
+	PIMAGE_DOS_HEADER pIDh2 = &IDh2;
 	OutputFsImageDosHeader(pIDh2);
-	PIMAGE_OS2_HEADER pIOh = (PIMAGE_OS2_HEADER)&lpBuf[nOfsOf16dll + pIDh2->e_lfanew];
-	OutputFsImageOS2Header(pIOh);
+
+	IMAGE_OS2_HEADER IOh = {};
+	memcpy(&IOh, lpBuf + uiOfsOf16dll + pIDh2->e_lfanew, sizeof(IOh));
+	OutputFsImageOS2Header(&IOh);
 }
 
 VOID OutputSint32(
 	LPBYTE lpBuf,
-	INT nOfsOf32dll,
+	UINT uiOfsOf32dll,
 	DWORD dwSize,
 	BOOL bDummy
 ) {
 	UNREFERENCED_PARAMETER(dwSize);
 
 	OutputVolDescLog(OUTPUT_DHYPHEN_PLUS_STR("SIntf32.dll"));
-	PIMAGE_DOS_HEADER pIDh = (PIMAGE_DOS_HEADER)&lpBuf[nOfsOf32dll];
+	IMAGE_DOS_HEADER IDh = {};
+	memcpy(&IDh, lpBuf + uiOfsOf32dll, sizeof(IDh));
+	PIMAGE_DOS_HEADER pIDh = &IDh;
 	OutputFsImageDosHeader(pIDh);
-	PIMAGE_NT_HEADERS32 pINH = (PIMAGE_NT_HEADERS32)&lpBuf[nOfsOf32dll + pIDh->e_lfanew];
+
+	IMAGE_NT_HEADERS32 INH = {};
+	memcpy(&INH, lpBuf + uiOfsOf32dll + pIDh->e_lfanew, sizeof(INH));
+	PIMAGE_NT_HEADERS32 pINH = &INH;
 	OutputFsImageNtHeader(pINH);
 
-	ULONG nOfs = nOfsOf32dll + pIDh->e_lfanew + sizeof(IMAGE_NT_HEADERS32);
+	size_t stOfs = (size_t)uiOfsOf32dll + (size_t)pIDh->e_lfanew + sizeof(INH);
 
 	for (INT i = 0; i < pINH->FileHeader.NumberOfSections; i++) {
-		OutputFsImageSectionHeader(NULL, NULL, (PIMAGE_SECTION_HEADER)&lpBuf[nOfs], &bDummy);
-		nOfs += sizeof(IMAGE_SECTION_HEADER);
+		IMAGE_SECTION_HEADER ISH = {};
+		memcpy(&ISH, lpBuf + stOfs, sizeof(ISH));
+		OutputFsImageSectionHeader(NULL, NULL, &ISH, &bDummy);
+		stOfs += sizeof(ISH);
 	}
 }
 
 VOID OutputSintNT(
 	LPBYTE lpBuf,
-	INT nOfsOfNTdll,
+	UINT uiOfsOfNTdll,
 	DWORD dwSize,
 	BOOL bDummy
 ) {
 	UNREFERENCED_PARAMETER(dwSize);
 
 	OutputVolDescLog(OUTPUT_DHYPHEN_PLUS_STR("SIntfNT.dll"));
-	PIMAGE_DOS_HEADER pIDh = (PIMAGE_DOS_HEADER)&lpBuf[nOfsOfNTdll];
+	IMAGE_DOS_HEADER IDh = {};
+	memcpy(&IDh, lpBuf + uiOfsOfNTdll, sizeof(IDh));
+	PIMAGE_DOS_HEADER pIDh = &IDh;
 	OutputFsImageDosHeader(pIDh);
-	PIMAGE_NT_HEADERS32 pINH = (PIMAGE_NT_HEADERS32)&lpBuf[nOfsOfNTdll + pIDh->e_lfanew];
+
+	IMAGE_NT_HEADERS32 INH = {};
+	memcpy(&INH, lpBuf + uiOfsOfNTdll + pIDh->e_lfanew, sizeof(INH));
+	PIMAGE_NT_HEADERS32 pINH = &INH;
 	OutputFsImageNtHeader(pINH);
 
-	ULONG nOfs = nOfsOfNTdll + pIDh->e_lfanew + sizeof(IMAGE_NT_HEADERS32);
+	size_t stOfs = (size_t)uiOfsOfNTdll + (size_t)pIDh->e_lfanew + sizeof(INH);
 
 	for (INT i = 0; i < pINH->FileHeader.NumberOfSections; i++) {
-		OutputFsImageSectionHeader(NULL, NULL, (PIMAGE_SECTION_HEADER)&lpBuf[nOfs], &bDummy);
-		nOfs += sizeof(IMAGE_SECTION_HEADER);
+		IMAGE_SECTION_HEADER ISH = {};
+		memcpy(&ISH, lpBuf + stOfs, sizeof(ISH));
+		OutputFsImageSectionHeader(NULL, NULL, &ISH, &bDummy);
+		stOfs += sizeof(ISH);
 	}
 }
 

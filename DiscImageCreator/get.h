@@ -40,7 +40,7 @@ BOOL GetDriveOffsetAuto(
 BOOL GetReadBufParamAndSize(
 	PDEVICE pDevice,
 	LPBYTE lpCommand,
-	LPDWORD lpdwBufSize,
+	LPUINT lpuiBufSize,
 	LPBOOL lpScrambled
 );
 
@@ -80,8 +80,8 @@ BOOL GetTimeStamp(
 	DWORD dwTime
 );
 
-DWORD GetFileSize(
-	LONG lOffset,
+UINT GetFileSize(
+	INT nOffset,
 	FILE *fp
 );
 
@@ -134,6 +134,7 @@ BOOL GetEccEdcCmd(
 
 BOOL GetUnscCmd(
 	LPTSTR pszStr,
+	size_t cmdSize,
 	LPCTSTR pszPath,
 	INT nType
 );
@@ -141,6 +142,7 @@ BOOL GetUnscCmd(
 BOOL GetDVDProtectionCmd(
 	PDEVICE pDevice,
 	LPTSTR pszStr,
+	size_t cmdSize,
 	_PROTECT_TYPE_DVD protect,
 	LPCTSTR pszPath
 );

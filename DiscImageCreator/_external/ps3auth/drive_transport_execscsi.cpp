@@ -26,7 +26,7 @@ static int exec_send_blob(
 	if (len > 0xFFFF) {
 		return -1;
 	}
-	BOOL ok = SendKey(NULL, (PDEVICE)dev, 0, (BYTE)selector, (LPBYTE)data, (WORD)len);
+	BOOL ok = SendKey(NULL, (PDEVICE)dev, 0, (BYTE)selector, data, (WORD)len);
 	return ok ? 0 : -1;
 }
 
@@ -56,7 +56,7 @@ static int exec_vendor_cmd_a(
 	size_t* out_len
 ) {
 	(void)in_len;
-	BOOL ok = Ps3DriveSpecificE0((PDEVICE)dev, (LPBYTE)in, (LPBYTE)out, out_cap);
+	BOOL ok = Ps3DriveSpecificE0((PDEVICE)dev, in, (LPBYTE)out, (DWORD)out_cap);
 	if (ok && out_len) {
 		*out_len = out_cap;
 	}
@@ -72,7 +72,7 @@ static int exec_vendor_cmd_b(
 	size_t* out_len
 ) {
 	(void)in_len;
-	BOOL ok = Ps3DriveSpecificE1((PDEVICE)dev, (LPBYTE)in, (LPBYTE)out, out_cap);
+	BOOL ok = Ps3DriveSpecificE1((PDEVICE)dev, in, (LPBYTE)out, (DWORD)out_cap);
 	if (ok && out_len) {
 		*out_len = out_cap;
 	}

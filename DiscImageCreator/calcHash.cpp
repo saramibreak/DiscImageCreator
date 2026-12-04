@@ -25,9 +25,9 @@ WORD GetCrc16CCITT(
 VOID GetCrc32(
 	LPDWORD crc,
 	LPBYTE lpBuf,
-	DWORD dwSize
+	INT nSize
 ) {
-	*crc = update_crc(*crc, lpBuf, (INT)dwSize);
+	*crc = update_crc(*crc, lpBuf, nSize);
 }
 
 VOID CalcInit(
@@ -120,7 +120,7 @@ BOOL CalcEnd(
 		}
 		err = SHA384Result(&pHash->sha384, pDigest->sha384);
 		if (err) {
-			fprintf(stderr, "SHA224Result Error %d, could not compute message digest.\n", err);
+			fprintf(stderr, "SHA384Result Error %d, could not compute message digest.\n", err);
 			return FALSE;
 		}
 		err = SHA512Result(&pHash->sha512, pDigest->sha512);

@@ -85,7 +85,7 @@ BOOL GetDriveOffsetManually(
 	return TRUE;
 }
 
-FILE* GetAppUsedFilePointer(
+static FILE* GetAppUsedFilePointer(
 	LPCTSTR filename,
 	size_t filelen
 ) {
@@ -167,7 +167,7 @@ BOOL GetDriveOffsetAuto(
 }
 
 // https://hima-tubusi.blogspot.com/2014/09/strtok.html
-char* strtoks(char* s1, const char* s2) {
+static char* strtoks(char* s1, const char* s2) {
 	static char* str = 0;
 	size_t i, j;
 
@@ -201,7 +201,7 @@ char* strtoks(char* s1, const char* s2) {
 BOOL GetReadBufParamAndSize(
 	PDEVICE pDevice,
 	LPBYTE lpCommand,
-	LPDWORD lpdwBufSize,
+	LPUINT lpuiBufSize,
 	LPBOOL lpScrambled
 ) {
 	BOOL bGet = FALSE;
@@ -241,7 +241,7 @@ BOOL GetReadBufParamAndSize(
 		if (strstr(pTrimBuf[1], szTmpProduct2) != NULL) {
 			CHAR* tmpCmd = pTrimBuf[4];
 			if (!strncmp(tmpCmd, "No", 2)) {
-				OutputErrorString("[ERROR] This drive [%.16s] doesn't support DVD raw dumping\n", pDevice->szProductId);
+				OutputErrorString("[ERROR] This drive [%.16" CHARWIDTH "s] doesn't support DVD raw dumping\n", pDevice->szProductId);
 				return FALSE;
 			}
 			pTrimCommand[0] = strtok(tmpCmd, " "); // space
@@ -250,7 +250,7 @@ BOOL GetReadBufParamAndSize(
 				pTrimCommand[nRoop] = strtok(NULL, " "); // space
 				lpCommand[nRoop] = (BYTE)strtoul(pTrimCommand[nRoop], NULL, 16);
 			}
-			*lpdwBufSize = (DWORD)atoi(pTrimBuf[5]);
+			*lpuiBufSize = (UINT)atoi(pTrimBuf[5]);
 			if (!strncmp(pTrimBuf[6], "Yes", 3)) {
 				*lpScrambled = TRUE;
 			}
@@ -261,7 +261,7 @@ BOOL GetReadBufParamAndSize(
 	fclose(fp);
 
 	if (!bGet) {
-		OutputErrorString("[ERROR] This drive [%.16s] isn't defined in [%s]\n", pDevice->szProductId, fname);
+		OutputErrorString("[ERROR] This drive [%.16" CHARWIDTH "s] isn't defined in [%s]\n", pDevice->szProductId, fname);
 	}
 	return bGet;
 }
@@ -386,36 +386,47 @@ BOOL GetTimeStamp(
 	size_t stBufsize,
 	DWORD dwTime
 ) {
-	time_t timeDateStamp = dwTime;
+	time_t timeDateStamp = (time_t)dwTime;
 	tm* ctime = gmtime(&timeDateStamp);
+	if (!ctime) {
+		return FALSE;
+	}
 	_tcsftime(pszTime, stBufsize / sizeof(_TCHAR), _T("%FT%T"), ctime);
 	return TRUE;
 }
 
-DWORD GetFileSize(
-	LONG lOffset,
-	FILE *fp
-) {
-	DWORD dwFileSize = 0;
-	if (fp != NULL) {
-		fseek(fp, 0, SEEK_END);
-		dwFileSize = (DWORD)ftell(fp);
-		fseek(fp, lOffset, SEEK_SET);
-	}
-	return dwFileSize;
-}
-
 UINT64 GetFileSize64(
 	INT64 n64Offset,
-	FILE *fp
+	FILE* fp
 ) {
-	UINT64 ui64FileSize = 0;
-	if (fp != NULL) {
-		_fseeki64(fp, 0, SEEK_END);
-		ui64FileSize = (UINT64)_ftelli64(fp);
-		_fseeki64(fp, n64Offset, SEEK_SET);
+	if (!fp || n64Offset < 0) {
+		return 0;
 	}
-	return ui64FileSize;
+	if (_fseeki64(fp, 0, SEEK_END) != 0) {
+		return 0;
+	}
+
+	INT64 n64FileSize = _ftelli64(fp);
+
+	if (_fseeki64(fp, n64Offset, SEEK_SET) != 0) {
+		return 0;
+	}
+	if (n64FileSize < 0) {
+		return 0;
+	}
+	return (UINT64)n64FileSize;
+}
+
+UINT GetFileSize(
+	INT nOffset,
+	FILE* fp
+) {
+	UINT64 ui64FileSize = GetFileSize64(nOffset, fp);
+
+	if (ui64FileSize > UINT_MAX) {
+		return 0;
+	}
+	return (UINT)ui64FileSize;
 }
 
 BOOL GetDiscSize(
@@ -607,6 +618,7 @@ BOOL GetEccEdcCmd(
 
 BOOL GetUnscCmd(
 	LPTSTR pszStr,
+	size_t cmdSize,
 	LPCTSTR pszPath,
 	INT nType
 ) {
@@ -627,14 +639,19 @@ BOOL GetUnscCmd(
 	BOOL bRet = GetCmd(szPathForUnsc, _T("./unscrambler"), _T(".out"));
 #endif
 	if (bRet && PathFileExists(szPathForUnsc)) {
-		size_t size = _tcslen(szPathForUnsc) + _tcslen(pszPath) + _tcslen(szPathForIso) + _tcslen(szPathForIso) + 22;
 #ifdef _WIN32
-		_sntprintf(pszStr, size,
-			_T("\"\"%s\" \"%s\" \"%s\" %d > \"%s\" 2>&1\""), szPathForUnsc, pszPath, szPathForIso, nType, szPathForLog);
+		INT ret = _sntprintf(pszStr, cmdSize,
+			_T("\"\"%s\" \"%s\" \"%s\" %d > \"%s\" 2>&1\""),
+			szPathForUnsc, pszPath, szPathForIso, nType, szPathForLog);
 #else
-		_sntprintf(pszStr, size,
-			_T("%s %s %s %d > %s 2>&1"), szPathForUnsc, pszPath, szPathForIso, nType, szPathForLog);
+		INT ret = _sntprintf(pszStr, cmdSize,
+			_T("%s %s %s %d > %s 2>&1"),
+			szPathForUnsc, pszPath, szPathForIso, nType, szPathForLog);
 #endif
+		if (ret < 0 || (size_t)ret >= cmdSize) {
+			OutputErrorString("Command line too long\n");
+			return FALSE;
+		}
 	}
 	else {
 		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
@@ -647,6 +664,7 @@ BOOL GetUnscCmd(
 BOOL GetDVDProtectionCmd(
 	PDEVICE pDevice,
 	LPTSTR pszStr,
+	size_t cmdSize,
 	_PROTECT_TYPE_DVD protect,
 	LPCTSTR pszPath
 ) {
@@ -684,37 +702,39 @@ BOOL GetDVDProtectionCmd(
 	BOOL bRet = GetCmd(szPathForCss, _T("./DVDAuth"), _T(".out"));
 #endif
 	if (bRet && PathFileExists(szPathForCss)) {
+		INT ret = -1;
 #ifdef _WIN32
-		size_t size = _tcslen(szPathForCss) + _tcslen(szDrive) + _tcslen(szPathForKey) + 9 + 4;
 		if (protect == css) {
-			_sntprintf(pszStr, size,
+			ret = _sntprintf(pszStr, cmdSize,
 				_T("\"\"%s\" %c css \"%s\"\""), szPathForCss, pDevice->byDriveLetter, szPathForKey);
 		}
 		else if (protect == cppm) {
-			_sntprintf(pszStr, size,
+			ret = _sntprintf(pszStr, cmdSize,
 				_T("\"\"%s\" %c cppm \"%s\"\""), szPathForCss, pDevice->byDriveLetter, szPathForKey);
 }
 		else if (protect == cprm) {
-			_sntprintf(pszStr, size,
+			ret = _sntprintf(pszStr, cmdSize,
 				_T("\"\"%s\" %c cprm \"%s\"\""), szPathForCss, pDevice->byDriveLetter, szPathForKey);
 		}
-		OutputString("%s\n", pszStr);
 #else
-		size_t size = _tcslen(szPathForCss) + _tcslen(pDevice->drivepath) + _tcslen(szPathForKey) + 9 + 4;
 		if (protect == css) {
-			_sntprintf(pszStr, size,
+			ret = _sntprintf(pszStr, cmdSize,
 				_T("%s %s css %s"), szPathForCss, pDevice->drivepath, szPathForKey);
 		}
 		else if (protect == cppm) {
-			_sntprintf(pszStr, size,
+			ret = _sntprintf(pszStr, cmdSize,
 				_T("%s %s cppm %s"), szPathForCss, pDevice->drivepath, szPathForKey);
 		}
 		else if (protect == cprm) {
-			_sntprintf(pszStr, size,
+			ret = _sntprintf(pszStr, cmdSize,
 				_T("%s %s cprm %s"), szPathForCss, pDevice->drivepath, szPathForKey);
 		}
-		OutputString("%s\n", pszStr);
 #endif
+		if (ret < 0 || (size_t)ret >= cmdSize) {
+			OutputErrorString("Failed to create command line\n");
+			return FALSE;
+		}
+		OutputString("%s\n", pszStr);
 	}
 	else {
 		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);

@@ -84,8 +84,10 @@
 
 #if defined (_WIN32) && defined (UNICODE)
 #define CHARWIDTH "h"
+#define WCHARWIDTH "l"
 #else
 #define CHARWIDTH
+#define WCHARWIDTH
 #endif
 
 #if defined(_WIN32)
@@ -184,10 +186,10 @@ typedef enum {
 #define RETURNED_SKIP_LBA					(4)
 #define RETURNED_FALSE						(5)
 
-#define MAKEUINT(a, b)      ((UINT)(((WORD)(((UINT_PTR)(a)) & 0xffff)) | ((UINT)((WORD)(((UINT_PTR)(b)) & 0xffff))) << 16))
-#define MAKEDWORD(a, b)      ((DWORD)(((WORD)(((DWORD_PTR)(a)) & 0xffff)) | ((DWORD)((WORD)(((DWORD_PTR)(b)) & 0xffff))) << 16))
-#define MAKEUINT64(a, b)      ((UINT64)(((UINT)(((UINT_PTR)(a)) & 0xffffffff)) | ((UINT64)((UINT)(((UINT_PTR)(b)) & 0xffffffff))) << 32))
-#define MAKEDWORD64(a, b)      ((DWORD64)(((DWORD)(((DWORD_PTR)(a)) & 0xffffffff)) | ((DWORD64)((DWORD)(((DWORD_PTR)(b)) & 0xffffffff))) << 32))
+#define MAKEUINT(a, b)      (((WORD)(((UINT_PTR)(a)) & 0xffff)) | ((UINT)((WORD)(((UINT_PTR)(b)) & 0xffff))) << 16)
+#define MAKEDWORD(a, b)      (((WORD)(((DWORD_PTR)(a)) & 0xffff)) | ((DWORD)((WORD)(((DWORD_PTR)(b)) & 0xffff))) << 16)
+#define MAKEUINT64(a, b)      (((UINT)(((UINT_PTR)(a)) & 0xffffffff)) | ((UINT64)((UINT)(((UINT_PTR)(b)) & 0xffffffff))) << 32)
+#define MAKEDWORD64(a, b)      (((DWORD)(((DWORD_PTR)(a)) & 0xffffffff)) | ((DWORD64)((DWORD)(((DWORD_PTR)(b)) & 0xffffffff))) << 32)
 
 #define SIZE_OF_ARRAY(array)    (sizeof(array)/sizeof(array[0]))
 

@@ -79,7 +79,7 @@ BOOL ExecReadCD(
 	LONG lLineNum
 ) {
 	FOUR_BYTE LBA;
-	LBA.AsULong = (ULONG)nLBA;
+	LBA.AsULong = (UINT)nLBA;
 	REVERSE_BYTES(&lpCmd[2], &LBA);
 
 	BYTE byScsiStatus = 0;
@@ -147,7 +147,7 @@ BOOL ExecReadGD(
 	return TRUE;
 }
 
-BOOL ExecReadCDForC2(
+static BOOL ExecReadCDForC2(
 	PEXEC_TYPE pExecType,
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
@@ -158,7 +158,7 @@ BOOL ExecReadCDForC2(
 	LONG lLineNum
 ) {
 	FOUR_BYTE LBA;
-	LBA.AsULong = (ULONG)nLBA;
+	LBA.AsULong = (UINT)nLBA;
 	REVERSE_BYTES(&lpCmd[2], &LBA);
 
 	BYTE byTransferLen = lpCmd[9];
@@ -193,12 +193,12 @@ BOOL FlushDriveCache(
 	PDEVICE pDevice,
 	INT nLBA
 ) {
-	if (nLBA < MAX_LBA_OF_CD && nLBA % pExtArg->uiCacheDelNum == 0) {
+	if (nLBA < MAX_LBA_OF_CD && (UINT)nLBA % pExtArg->uiCacheDelNum == 0) {
 		CDB::_READ12 cdb = {};
 		cdb.OperationCode = SCSIOP_READ12;
 		cdb.ForceUnitAccess = TRUE;
 		FOUR_BYTE NextLBAAddress;
-		NextLBAAddress.AsULong = (ULONG)(nLBA + 1);
+		NextLBAAddress.AsULong = (UINT)(nLBA + 1);
 		REVERSE_BYTES(&cdb.LogicalBlock, &NextLBAAddress);
 
 		BYTE byScsiStatus = 0;
@@ -211,7 +211,7 @@ BOOL FlushDriveCache(
 	return TRUE;
 }
 
-BOOL ProcessReadCD(
+static BOOL ProcessReadCD(
 	PEXEC_TYPE pExecType,
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
@@ -351,7 +351,7 @@ BOOL ProcessReadCD(
 	return bRet;
 }
 
-BOOL ReadCDForRereadingSectorNew(
+static BOOL ReadCDForRereadingSectorNew(
 	PEXEC_TYPE pExecType,
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
@@ -478,7 +478,7 @@ BOOL ReadCDForRereadingSectorNew(
 	return bRet;
 }
 
-BOOL ReadCDForRereadingSectorType1(
+static BOOL ReadCDForRereadingSectorType1(
 	PEXEC_TYPE pExecType,
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
@@ -615,11 +615,11 @@ BOOL ReadCDForRereadingSectorType1(
 			if (nC2ErrorCntRemain) {
 				OutputLog(standardOut | fileC2Error, "\nRemains %d c2 error. Rereading times: %4u/%4u\n", nC2ErrorCntRemain, i + 1, pExtArg->uiMaxRereadNum);
 				if (!(i == pExtArg->uiMaxRereadNum - 1 && !pDisc->PROTECT.byExist)) {
-					ZeroMemory(pDisc->MAIN.lpAllLBAOfC2Error, pDisc->MAIN.nC2ErrorCnt * sizeof(INT));
+					ZeroMemory(pDisc->MAIN.lpAllLBAOfC2Error, (size_t)pDisc->MAIN.nC2ErrorCnt * sizeof(INT));
 					pDisc->MAIN.nC2ErrorCnt = nC2ErrorCntRemain;
-					memcpy(pDisc->MAIN.lpAllLBAOfC2Error, lpAllLBAOfC2ErrorRemain, nC2ErrorCntRemain * sizeof(INT));
+					memcpy(pDisc->MAIN.lpAllLBAOfC2Error, lpAllLBAOfC2ErrorRemain, (size_t)nC2ErrorCntRemain * sizeof(INT));
 
-					ZeroMemory(lpAllLBAOfC2ErrorRemain, nC2ErrorCntRemain * sizeof(INT));
+					ZeroMemory(lpAllLBAOfC2ErrorRemain, (size_t)nC2ErrorCntRemain * sizeof(INT));
 					nC2ErrorCntRemain = 0;
 				}
 			}
@@ -637,7 +637,7 @@ BOOL ReadCDForRereadingSectorType1(
 	return bRet;
 }
 
-BOOL ReadCDForRereadingSectorType2(
+static BOOL ReadCDForRereadingSectorType2(
 	PEXEC_TYPE pExecType,
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
@@ -650,7 +650,7 @@ BOOL ReadCDForRereadingSectorType2(
 	INT nEndLBA
 ) {
 	BOOL bRet = TRUE;
-	DWORD dwTransferLen = pDevice->dwMaxTransferLength / CD_RAW_SECTOR_WITH_C2_294_AND_SUBCODE_SIZE;
+	DWORD dwTransferLen = pDevice->uiMaxTransferLength / CD_RAW_SECTOR_WITH_C2_294_AND_SUBCODE_SIZE;
 	DWORD dwTransferLenBak = dwTransferLen;
 	LPBYTE lpBufMain = NULL;
 	if (NULL == (lpBufMain = (LPBYTE)calloc(
@@ -757,7 +757,7 @@ BOOL ReadCDForRereadingSectorType2(
 							if (dwTmpCrc32 == lpCrc32RereadSector[k][j]) {
 								OutputC2ErrorLog("[%03u]:0x%08lx, %d ", i, dwTmpCrc32, bC2);
 								lpRepeatedNum[k][j] += 1;
-								lpContainsC2[k][j] += bC2;
+								lpContainsC2[k][j] += (UINT)bC2;
 								bMatch = TRUE;
 								break;
 							}
@@ -808,7 +808,7 @@ BOOL ReadCDForRereadingSectorType2(
 								OutputC2ErrorWithLBALog(
 									"to[%06d] crc32[%d]:0x%08lx, no c2 %u times. Rewrite\n"
 									, nTmpLBA - 1, nTmpLBA, l, lpCrc32RereadSector[q][l], uiMaxC2 + 1);
-								fseek(fpImg, CD_RAW_SECTOR_SIZE * (LONG)(nLBA + q) - pDisc->MAIN.nCombinedOffset, SEEK_SET);
+								fseek(fpImg, CD_RAW_SECTOR_SIZE * ((LONG)nLBA + (LONG)q) - pDisc->MAIN.nCombinedOffset, SEEK_SET);
 								// Write track to scrambled again
 								WriteMainChannel(pExecType, pExtArg, pDisc, &lpRereadSector[q][CD_RAW_SECTOR_SIZE * l], nLBA, fpImg);
 								fseek(fpC2, CD_RAW_READ_C2_294_SIZE * (LONG)nLBA/* - (pDisc->MAIN.nCombinedOffset / 8)*/, SEEK_SET);
@@ -867,7 +867,7 @@ BOOL ReadCDForRereadingSectorType2(
 	return bRet;
 }
 
-INT ExecEccEdc(
+static INT ExecEccEdc(
 	PEXT_ARG pExtArg,
 	_DISC::_PROTECT protect,
 	LPCTSTR pszType,
@@ -924,7 +924,7 @@ INT ExecEccEdc(
 	return ret;
 }
 
-VOID ProcessReturnedContinue(
+static VOID ProcessReturnedContinue(
 	PEXEC_TYPE pExecType,
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
@@ -977,7 +977,7 @@ VOID ProcessReturnedContinue(
 #endif
 }
 
-BOOL ProcessDescramble(
+static BOOL ProcessDescramble(
 	PEXT_ARG pExtArg,
 	PDISC pDisc,
 	LPCTSTR pszPath,
@@ -2885,7 +2885,7 @@ BOOL ReadCDForTages(
 //					OutputLog(standardError | fileMainError, " nLBA: %d, n1stLBA: %d\n", nLBA, n1stLBA);
 				}
 			}
-			OutputLog(standardError | fileMainError, " BadSectorCnt: %d, Retry %d/%d\n", nBadSectorCnt, nRetryCnt, pExtArg->uiMaxRereadNum);
+			OutputLog(standardError | fileMainError, " BadSectorCnt: %d, Retry %d/%u\n", nBadSectorCnt, nRetryCnt, pExtArg->uiMaxRereadNum);
 			if (nRetryCnt++ == (INT)pExtArg->uiMaxRereadNum) {
 				break;
 			}
@@ -2995,7 +2995,7 @@ BOOL ReadCDForTages(
 
 #define POSITIVE -1
 #define NEGATIVE 1
-BOOL HasNonZeroByte(
+static BOOL HasNonZeroByte(
 	LPBYTE buf,
 	UINT uiSize,
 	INT nIdx,
@@ -3005,7 +3005,7 @@ BOOL HasNonZeroByte(
 	if (bOrder == POSITIVE) {
 		for (UINT k = 0; k < uiSize; k++) {
 			if (buf[k] != 0) {
-				*lpByteOffset = k + CD_RAW_SECTOR_SIZE * nIdx;
+				*lpByteOffset = k + CD_RAW_SECTOR_SIZE * (UINT)nIdx;
 				return TRUE;
 			}
 		}
@@ -3013,7 +3013,7 @@ BOOL HasNonZeroByte(
 	else if (bOrder == NEGATIVE) {
 		for (INT k = (INT)uiSize - 1; 0 <= k; k--) {
 			if (buf[k] != 0) {
-				*lpByteOffset = (UINT)CD_RAW_SECTOR_SIZE * nIdx - k;
+				*lpByteOffset = (UINT)CD_RAW_SECTOR_SIZE * (UINT)(nIdx - k);
 				return TRUE;
 			}
 		}
@@ -3021,7 +3021,7 @@ BOOL HasNonZeroByte(
 	return FALSE;
 }
 
-BOOL ConvertScmToBin(
+static BOOL ConvertScmToBin(
 	LPCTSTR pszPath,
 	LPCTSTR appendName0,
 	INT nLine
@@ -3320,7 +3320,7 @@ BOOL ReadCDOutOfRange(
 						break;
 					}
 					else if (ferror(fpMain)) {
-						OutputErrorString("Failed to read: read size %zu [F:%s][L:%d]\n", sizeof(buf), __FUNCTION__, __LINE__);
+						OutputErrorString("Failed to read: read size %zu [F:%s][L:%d]\n", sizeof(buf), _T(__FUNCTION__), __LINE__);
 						return FALSE;
 					}
 				}
@@ -3436,7 +3436,7 @@ BOOL ReadCDOutOfRange(
 					break;
 				}
 				else if (ferror(fpMain)) {
-					OutputErrorString("Failed to read: read size %zu [F:%s][L:%d]\n", sizeof(buf), __FUNCTION__, __LINE__);
+					OutputErrorString("Failed to read: read size %zu [F:%s][L:%d]\n", sizeof(buf), _T(__FUNCTION__), __LINE__);
 					return FALSE;
 				}
 			}

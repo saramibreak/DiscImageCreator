@@ -16,7 +16,7 @@
 #pragma once
 #include "forwardDeclaration.h"
 #if defined(__linux__)
-#include "defineForLinux.h"
+#include "_compat/winCompat.h"
 #endif
 #include "calcHash.h"
 
@@ -222,7 +222,7 @@ typedef struct _EXT_ARG {
 	INT nStartLBAForC2;			// for /c2 val 5
 	INT nEndLBAForC2;			// for /c2 val 6
 	UINT uiCacheDelNum;			// for /f. delete cache of the drive per value. Default is 1 (DEFAULT_CACHE_DELETE_VAL)
-	DWORD dwTimeoutNum;			// for /sf. default is 60 (DEFAULT_SPTD_TIMEOUT_VAL)
+	UINT uiTimeoutNum;			// for /sf. default is 60 (DEFAULT_SPTD_TIMEOUT_VAL)
 	UINT uiSubAddionalNum;		// for /s
 	UINT uiSkipSectors;			// for /sk
 	UINT uiSkipSectors2;		// for /sk
@@ -247,7 +247,7 @@ typedef struct _DEVICE {
 #endif
 	SCSI_ADDRESS address;
 	UINT_PTR AlignmentMask;
-	DWORD dwMaxTransferLength;
+	UINT uiMaxTransferLength;
 	CHAR szVendorId[8];
 	CHAR szProductId[16];
 	CHAR szProductRevisionLevel[4];
@@ -272,7 +272,7 @@ typedef struct _DEVICE {
 	BYTE padding;
 	CDFLAG::_READ_CD::_ERROR_FLAGS supportedC2Type;
 	CDFLAG::_READ_CD::_SUB_CHANNEL_SELECTION sub;
-	DWORD dwTimeOutValue;
+	UINT uiTimeOutValue;
 	DRIVE_DATA_ORDER driveOrder;
 	INT nDriveSampleOffset;
 	struct _TRANSFER {
@@ -398,14 +398,14 @@ typedef struct _DISC {
 		DISC_TYPE_DVD discType;
 		PROTECT_TYPE_DVD protect;
 		UINT fixNum;
-		DWORD dwDVDStartPsn;
-		DWORD dwXboxStartPsn;
-		DWORD dwLayer0SectorLength;
-		DWORD dwLayer1SectorLength;
-		DWORD dwXboxLayer0SectorLength;
-		DWORD dwXboxLayer1SectorLength;
-		DWORD securitySectorRange[23][2];	// for Xbox
-		DWORD dwXboxSwapOfs;
+		UINT uiDVDStartPsn;
+		UINT uiXboxStartPsn;
+		UINT uiLayer0SectorLength;
+		UINT uiLayer1SectorLength;
+		UINT uiXboxLayer0SectorLength;
+		UINT uiXboxLayer1SectorLength;
+		UINT securitySectorRange[23][2];	// for Xbox
+		UINT uiXboxSwapOfs;
 	} DVD;
 	struct _BD {
 		INT nLBAForParamSfo[MAX_PARAMSFO_NUM];
@@ -418,7 +418,7 @@ typedef struct _DISC {
 	} BD;
 	LPBYTE lpCachedBuf;		// for Asus 0xF1 opcode
 	UINT uiCachedSectorNum; // for Asus 0xF1 opcode
-	DWORD dwBytesPerSector; // only use by disk command
+	UINT uiBytesPerSector; // only use by disk command
 } DISC, *PDISC;
 
 typedef struct _VOLUME_DESCRIPTOR {
@@ -524,7 +524,6 @@ typedef struct _SUB_R_TO_W {
 	CHAR parityP[4];
 } SUB_R_TO_W, *PSUB_R_TO_W;
 
-#pragma pack(push, hash, 1)
 typedef struct _HASH_CHUNK {
 	DWORD crc32;
 	MD5_CTX md5;
@@ -538,7 +537,6 @@ typedef struct _HASH_CHUNK {
 	_TCHAR szFnameAndExt[_MAX_FNAME + _MAX_EXT];
 	UINT64 ui64FileSize;
 } HASH_CHUNK, *PHASH_CHUNK;
-#pragma pack(pop, hash)
 
 typedef struct _HASH {
 	PHASH_CHUNK pHashChunk;
@@ -628,6 +626,10 @@ typedef struct _MDS_FNAME_BLK {
 	__wchar_t fnameString[6];
 } MDS_FNAME_BLK, *PMDS_FNAME_BLK;
 
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable:4200)
+#endif
 typedef struct _MDS_DPM_HEADER {
 	UINT dpmBlkTotalNum;
 #if !defined(__midl)
@@ -645,6 +647,9 @@ typedef struct _MDS_DPM_BLK {
 #endif
 } MDS_DPM_BLK, *PMDS_DPM_BLK;
 #pragma pack(pop, mds)
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 
 typedef struct _FAT {
 	BYTE SecPerClus;
@@ -688,6 +693,10 @@ typedef struct {
 } StringTable;
 
 // https://docs.microsoft.com/en-us/windows/win32/menurc/string-str
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable:4200)
+#endif
 typedef struct {
 	WORD  wLength;
 	WORD  wValueLength;
@@ -696,6 +705,9 @@ typedef struct {
 	WCHAR szKey[0];
 #endif
 } String, *PString;
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 
 typedef struct {
 	VS_VERSIONINFO ver;

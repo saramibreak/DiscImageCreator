@@ -15,6 +15,7 @@
  */
 #include "struct.h"
 #include "convert.h"
+#include <stdint.h>
 
 /*
 	<dst>
@@ -54,7 +55,7 @@ BOOL AlignRowSubcode(
 	INT nRow = 0;
 	for (INT bitNum = 0; bitNum < CHAR_BIT; bitNum++) {
 		for (INT nColumn = 0; nColumn < CD_RAW_READ_SUBCODE_SIZE; nRow++) {
-			UINT nMask = 0x80;
+			INT nMask = 0x80;
 			for (INT nShift = 0; nShift < CHAR_BIT; nShift++, nColumn++) {
 				INT n = nShift - bitNum;
 				if (n > 0) {
@@ -106,7 +107,7 @@ BOOL AlignColumnSubcode(
 ) {
 	ZeroMemory(lpColumnSubcode, CD_RAW_READ_SUBCODE_SIZE);
 	INT nRow = 0;
-	UINT nMask = 0x80;
+	INT nMask = 0x80;
 	for (INT bitNum = 0; bitNum < CHAR_BIT; bitNum++) {
 		for (INT nColumn = 0; nColumn < CD_RAW_READ_SUBCODE_SIZE; nRow++) {
 			for (INT nShift = 0; nShift < CHAR_BIT; nShift++, nColumn++) {
@@ -171,7 +172,8 @@ VOID LittleToBig(
 	INT nCnt
 ) {
 	for (INT a = 0; a < nCnt; a++) {
-		REVERSE_BYTES_SHORT(&pOut[a], &pIn[a]);
+		const UINT16 value = (UINT16)pIn[a];
+		pOut[a] = (WCHAR)(((value & 0xffU) << 8) | (value >> 8));
 	}
 }
 
@@ -192,29 +194,100 @@ LPVOID ConvParagraphBoundary(
 UINT PadSizeForVolDesc(
 	UINT uiSize
 ) {
-	INT nPadding = DISC_MAIN_DATA_SIZE - (INT)uiSize;
-	// uiSize isn't 2048 byte
-	if (nPadding != 0) {
-		// uiSize is smaller than 2048 byte
-		if (nPadding > 0){
-			// Generally, directory size is per 2048 byte
-			// Exception:
-			//  Codename - Outbreak (Europe) (Sold Out Software)
-			//  Commandos - Behind Enemy Lines (Europe) (Sold Out Software)
-			// and more
-			uiSize += nPadding;
+	if (uiSize < DISC_MAIN_DATA_SIZE) {
+		// Generally, directory size is per 2048 bytes
+		// Exception:
+		//  Codename - Outbreak (Europe) (Sold Out Software)
+		//  Commandos - Behind Enemy Lines (Europe) (Sold Out Software)
+		// and more
+		return DISC_MAIN_DATA_SIZE;
+	}
+
+	CONST UINT uiRemainder = uiSize % DISC_MAIN_DATA_SIZE;
+	if (uiRemainder != 0) {
+		CONST UINT uiPadding = DISC_MAIN_DATA_SIZE - uiRemainder;
+
+		if (uiSize > UINT_MAX - uiPadding) {
+			return 0;
 		}
-		// uiSize is larger than 2048 byte
-		else {
-			nPadding = (INT)uiSize % DISC_MAIN_DATA_SIZE;
-			// uiSize isn't 4096, 6144, 8192 etc byte
-			if (nPadding != 0) {
-				nPadding = DISC_MAIN_DATA_SIZE - nPadding;
-				uiSize += nPadding;
-			}
-		}
+		uiSize += uiPadding;
 	}
 	return uiSize;
+}
+
+UINT16 ReadUtf16LE(
+	const BYTE* p
+) {
+	return (UINT16)((UINT)p[0] | ((UINT)p[1] << 8));
+}
+
+BOOL Utf16LEToWide(
+	const BYTE* src,
+	size_t count,
+	LPWCH dst,
+	size_t capacity
+) {
+	if (!dst || capacity == 0) {
+		return FALSE;
+	}
+	dst[0] = L'\0';
+	if (!src || count >= capacity || count > SIZE_MAX / 2U) {
+		return FALSE;
+	}
+	size_t pos = 0;
+	for (size_t i = 0; i < count; i++) {
+		UINT code = ReadUtf16LE(src + i * 2U);
+		if (code >= 0xd800U && code <= 0xdbffU) {
+			if (i + 1U >= count) {
+				dst[0] = L'\0';
+				return FALSE;
+			}
+			UINT low = ReadUtf16LE(src + (++i) * 2U);
+			if (low < 0xdc00U || low > 0xdfffU) {
+				dst[0] = L'\0';
+				return FALSE;
+			}
+#ifdef _WIN32
+			dst[pos++] = (WCHAR)code;
+			dst[pos++] = (WCHAR)low;
+#else
+			code = 0x10000U + ((code - 0xd800U) << 10) + (low - 0xdc00U);
+			dst[pos++] = (WCHAR)code;
+#endif
+		}
+		else if (code >= 0xdc00U && code <= 0xdfffU) {
+			dst[0] = L'\0';
+			return FALSE;
+		}
+		else {
+			dst[pos++] = (WCHAR)code;
+		}
+	}
+	dst[pos] = L'\0';
+	return TRUE;
+}
+
+BOOL GetDoubleByteTextLength(
+	const CHAR* text,
+	size_t maxBytes,
+	size_t* length
+) {
+	*length = 0;
+	for (size_t i = 0; i < maxBytes / 2U; i++) {
+		if (text[i * 2U] == '\0' && text[i * 2U + 1U] == '\0') {
+			*length = i;
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+BOOL IsIrregularUtf16CDText(
+	const BYTE* src
+) {
+	const UINT16 tmp = ReadUtf16LE(src);
+	// Preserve the existing heuristic for irregular UTF-16LE CD-TEXT.
+	return (0x3000 <= tmp && tmp < 0x3100) || (0x4e00 <= tmp && tmp < 0x8140);
 }
 
 INT ConvertUnicodeToSjis(
@@ -223,15 +296,36 @@ INT ConvertUnicodeToSjis(
 	size_t stTmpTextLen,
 	size_t stTxtIdx
 ) {
-	INT lengthSJis = 0;
-	WCHAR tmp = MAKEWORD(pTmpText[stTxtIdx], pTmpText[stTxtIdx + 1]);
-	// 0x3000 is the starting position of CJK Symbols and Punctuation
-	// 0x4e00 is the starting position of CJK unified ideographs of unicode
-	if ((0x3000 <= tmp && tmp < 0x3100) || (0x4e00 <= tmp && tmp < 0x8140)) {
-		lengthSJis = WideCharToMultiByte(CP_THREAD_ACP, 0, (LPWCH)(pTmpText + stTxtIdx), -1, NULL, 0, NULL, NULL);
-		*bufShiftJis = (LPCH)calloc((size_t)lengthSJis, sizeof(CHAR));
-		lengthSJis = WideCharToMultiByte(CP_THREAD_ACP, 0
-			, (LPWCH)(pTmpText + stTxtIdx), (INT)stTmpTextLen, *bufShiftJis, lengthSJis, NULL, NULL);
+	*bufShiftJis = NULL;
+	if (stTmpTextLen == 0 || stTmpTextLen >= (size_t)INT_MAX ||
+		stTmpTextLen >= SIZE_MAX / sizeof(WCHAR)) {
+		return 0;
 	}
+	const BYTE* src = (const BYTE*)(pTmpText + stTxtIdx);
+	if (!IsIrregularUtf16CDText(src)) {
+		return 0;
+	}
+	LPWCH textW = (LPWCH)calloc(stTmpTextLen + 1U, sizeof(WCHAR));
+	if (!textW) {
+		return 0;
+	}
+	INT lengthSJis = 0;
+	if (Utf16LEToWide(src, stTmpTextLen, textW, stTmpTextLen + 1U)) {
+		INT required = WideCharToMultiByte(932, 0, textW, -1, NULL, 0, NULL, NULL);
+		if (required > 0) {
+			*bufShiftJis = (LPCH)calloc((size_t)required, sizeof(CHAR));
+			if (*bufShiftJis) {
+				lengthSJis = WideCharToMultiByte(932, 0, textW, -1, *bufShiftJis, required, NULL, NULL);
+				if (lengthSJis > 0) {
+					lengthSJis--; // Preserve the return value excluding the NUL.
+				}
+				if (lengthSJis == 0) {
+					free(*bufShiftJis);
+					*bufShiftJis = NULL;
+				}
+			}
+		}
+	}
+	free(textW);
 	return lengthSJis;
 }

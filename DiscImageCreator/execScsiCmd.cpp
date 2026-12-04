@@ -80,7 +80,7 @@ BOOL Inquiry(
 }
 
 #define MODE_SENSE_SIZE 256
-BOOL ModeSense(
+static BOOL ModeSense(
 	PEXEC_TYPE pExecType,
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
@@ -561,7 +561,7 @@ BOOL ReadTOCText(
 		}
 		BOOL bBad = FALSE;
 		for (INT i = 0; i < wTocTextEntries; i++) {
-			WORD crc16 = (WORD)GetCrc16CCITT(16, (LPBYTE)&pDesc[i]);
+			WORD crc16 = GetCrc16CCITT(16, (LPBYTE)&pDesc[i]);
 			WORD crc = MAKEWORD(pDesc[i].CRC[1], pDesc[i].CRC[0]);
 			if (crc16 == crc) {
 				OutputDiscLog("\tEntry %d crc[%04x] is good\n", i, crc);
@@ -589,7 +589,7 @@ BOOL ReadTOCText(
 	return bRet;
 }
 
-BOOL GetConfiguration(
+static BOOL GetConfiguration(
 	PEXEC_TYPE pExecType,
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
@@ -736,7 +736,7 @@ BOOL ModeSense10(
 	return TRUE;
 }
 
-BOOL ReadBufferCapacity(
+static BOOL ReadBufferCapacity(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice
 ) {
@@ -771,7 +771,7 @@ BOOL SendKey(
 	PDEVICE pDevice,
 	BYTE agid,
 	BYTE keyFormat,
-	LPBYTE key,
+	CONST BYTE* key,
 	WORD keyLength
 ) {
 	CDB::_SEND_KEY cdb = {};
@@ -787,7 +787,7 @@ BOOL SendKey(
 
 	BYTE byScsiStatus = 0;
 	if (!ScsiPassThroughDirect(pExtArg, pDevice, &cdb, CDB12GENERIC_LENGTH,
-		key, SCSI_XFER_OUT, size.AsUShort, &byScsiStatus, _T(__FUNCTION__), __LINE__, TRUE)
+		const_cast<LPBYTE>(key), SCSI_XFER_OUT, size.AsUShort, &byScsiStatus, _T(__FUNCTION__), __LINE__, TRUE)
 		|| byScsiStatus >= SCSISTAT_CHECK_CONDITION) {
 		return FALSE;
 	}
@@ -870,7 +870,7 @@ BOOL SetDiscSpeed(
 BOOL SetStreaming(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
-	DWORD dwDiscSpeedNum
+	UINT uiDiscSpeedNum
 ) {
 	CDB::_SET_STREAMING cdb = {};
 	cdb.OperationCode = SCSIOP_SET_STREAMING;
@@ -888,8 +888,8 @@ BOOL SetStreaming(
 	REVERSE_BYTES(&pd.StartLba, &v);
 	v.AsULong = 0xFFFFFFFF;
 	REVERSE_BYTES(&pd.EndLba, &v);
-	if (0 < dwDiscSpeedNum && dwDiscSpeedNum <= BD_DRIVE_MAX_SPEED) {
-		v.AsULong = 4496 * dwDiscSpeedNum;
+	if (0 < uiDiscSpeedNum && uiDiscSpeedNum <= BD_DRIVE_MAX_SPEED) {
+		v.AsULong = 4496 * uiDiscSpeedNum;
 	}
 	else {
 		v.AsULong = 0xFFFFFFFF;
@@ -969,7 +969,7 @@ BOOL Reset(
 	return TRUE;
 }
 
-BOOL ReadEeprom(
+static BOOL ReadEeprom(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice
 ) {
@@ -1148,7 +1148,7 @@ BOOL ReadCacheForLgAsus(
 
 BOOL Ps3DriveSpecificE0(
 	PDEVICE pDevice,
-	LPBYTE header,
+	CONST BYTE* header,
 	LPBYTE payload,
 	DWORD dwPayloadSize
 ) {
@@ -1175,7 +1175,7 @@ BOOL Ps3DriveSpecificE0(
 
 BOOL Ps3DriveSpecificE1(
 	PDEVICE pDevice,
-	LPBYTE header,
+	CONST BYTE* header,
 	LPBYTE payload,
 	DWORD dwPayloadSize
 ) {
@@ -1220,7 +1220,7 @@ BOOL ReadDriveInformation(
 		}
 	}
 #else
-	pDevice->dwMaxTransferLength = 65536;
+	pDevice->uiMaxTransferLength = 65536;
 #endif
 	// 3rd: get drive vendor, product id here (because use IsValidPlextorDrive)
 	if (!Inquiry(pExecType, pExtArg, pDevice)) {

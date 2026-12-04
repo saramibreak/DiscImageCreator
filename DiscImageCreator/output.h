@@ -42,7 +42,7 @@
 
 // http://www.katsuster.net/index.php?arg_act=cmd_show_diary&arg_date=20160108
 #define OutputString(str, ...)		_tprintf(_T(str), ##__VA_ARGS__);
-#define OutputStringWithT(str, ...)	_tprintf(str, ##__VA_ARGS__);
+#define OutputStringWithT(str, ...)	_tprintf((str), ##__VA_ARGS__);
 
 #ifdef _DEBUG
 #define FlushLog()
@@ -56,13 +56,13 @@ extern _TCHAR logBuffer[DISC_MAIN_DATA_SIZE];
 }
 #define OutputDebugStringWithLBAEx(str, nLBA, track, ...) \
 { \
-	_sntprintf(logBuffer, DISC_MAIN_DATA_SIZE, _T(str), nLBA, nLBA, track, ##__VA_ARGS__); \
+	_sntprintf(logBuffer, DISC_MAIN_DATA_SIZE, _T(str), (nLBA), (UINT)(nLBA), (track), ##__VA_ARGS__); \
 	logBuffer[2047] = 0; \
 	OutputDebugString(logBuffer); \
 }
 #define OutputDebugStringWithLBAEx2(str, nLBA, ...) \
 { \
-	_sntprintf(logBuffer, DISC_MAIN_DATA_SIZE, _T(str), nLBA, nLBA, ##__VA_ARGS__); \
+	_sntprintf(logBuffer, DISC_MAIN_DATA_SIZE, _T(str), (nLBA), (UINT)(nLBA), ##__VA_ARGS__); \
 	logBuffer[2047] = 0; \
 	OutputDebugString(logBuffer); \
 }
@@ -70,13 +70,13 @@ extern _TCHAR logBuffer[DISC_MAIN_DATA_SIZE];
 #define OutputErrorString(str, ...)	OutputDebugStringEx(str, ##__VA_ARGS__)
 #define OutputDiscLog(str, ...)		OutputDebugStringEx(str, ##__VA_ARGS__)
 #define OutputDiscWithLBALog(str, nLBA, ...) \
-	OutputDebugStringWithLBAEx2(STR_LBA str, nLBA, ##__VA_ARGS__);
+	OutputDebugStringWithLBAEx2(STR_LBA str, (nLBA), ##__VA_ARGS__);
 
 #define OutputVolDescLog(str, ...)		OutputDebugStringEx(str, ##__VA_ARGS__)
 #define OutputVolDescWithLBALog1(str1, nLBA, ...) \
-	OutputDebugStringWithLBAEx2(OUTPUT_DHYPHEN_PLUS_STR_WITH_LBA_F(str1), nLBA, ##__VA_ARGS__);
+	OutputDebugStringWithLBAEx2(OUTPUT_DHYPHEN_PLUS_STR_WITH_LBA_F(str1), (nLBA), ##__VA_ARGS__);
 #define OutputVolDescWithLBALog2(str1, str2, nLBA, ...) \
-	OutputDebugStringWithLBAEx(OUTPUT_DHYPHEN_PLUS_STR_WITH_LBA_F(str1) str2, nLBA, ##__VA_ARGS__);
+	OutputDebugStringWithLBAEx(OUTPUT_DHYPHEN_PLUS_STR_WITH_LBA_F(str1) str2, (nLBA), ##__VA_ARGS__);
 
 #define OutputDriveLog(str, ...)		OutputDebugStringEx(str, ##__VA_ARGS__)
 #define OutputDriveNoSupportLog(str, ...) \
@@ -84,15 +84,15 @@ extern _TCHAR logBuffer[DISC_MAIN_DATA_SIZE];
 
 #define OutputMainInfoLog(str, ...)	OutputDebugStringEx(str, ##__VA_ARGS__)
 #define OutputMainInfoWithLBALog(str, nLBA, track, ...) \
-	OutputDebugStringWithLBAEx(STR_LBA STR_TRACK str, nLBA, track, ##__VA_ARGS__)
+	OutputDebugStringWithLBAEx(STR_LBA STR_TRACK str, (nLBA), (track), ##__VA_ARGS__)
 
 #define OutputMainErrorLog(str, ...)	OutputDebugStringEx(str, ##__VA_ARGS__)
 #define OutputMainErrorWithLBALog(str, nLBA, track, ...) \
-	OutputDebugStringWithLBAEx(STR_LBA STR_TRACK str, nLBA, track, ##__VA_ARGS__)
+	OutputDebugStringWithLBAEx(STR_LBA STR_TRACK str, (nLBA), (track), ##__VA_ARGS__)
 
 #define OutputSubInfoLog(str, ...)		OutputDebugStringEx(str, ##__VA_ARGS__)
 #define OutputSubInfoWithLBALog(str, nLBA, track, ...) \
-	OutputDebugStringWithLBAEx(STR_LBA STR_TRACK str, nLBA, track, ##__VA_ARGS__)
+	OutputDebugStringWithLBAEx(STR_LBA STR_TRACK str, (nLBA), (track), ##__VA_ARGS__)
 
 #define OutputSubIntentionalLog(str, ...)		OutputDebugStringEx(str, ##__VA_ARGS__)
 
@@ -100,11 +100,11 @@ extern _TCHAR logBuffer[DISC_MAIN_DATA_SIZE];
 
 #define OutputSubErrorLog(str, ...)	OutputDebugStringEx(str, ##__VA_ARGS__)
 #define OutputSubErrorWithLBALog(str, nLBA, track, ...) \
-	OutputDebugStringWithLBAEx(STR_LBA STR_TRACK STR_SUB str, nLBA, track, ##__VA_ARGS__)
+	OutputDebugStringWithLBAEx(STR_LBA STR_TRACK STR_SUB str, (nLBA), (track), ##__VA_ARGS__)
 
 #define OutputC2ErrorLog(str, ...)		OutputDebugStringEx(str, ##__VA_ARGS__)
 #define OutputC2ErrorWithLBALog(str, nLBA, ...) \
-	OutputDebugStringWithLBAEx2(STR_LBA str, nLBA, ##__VA_ARGS__);
+	OutputDebugStringWithLBAEx2(STR_LBA str, (nLBA), ##__VA_ARGS__);
 
 #define OutputRawReadableLog(str, ...)		OutputDebugStringEx(str, ##__VA_ARGS__)
 #define OutputMdsReadableLog(str, ...)		OutputDebugStringEx(str, ##__VA_ARGS__)
@@ -130,76 +130,76 @@ extern _LOG_FILE g_LogFile;
 }
 
 #define OutputErrorString(str, ...)			_ftprintf(stderr, _T(str), ##__VA_ARGS__);
-#define OutputErrorStringWithT(str, ...)	_ftprintf(stderr, str, ##__VA_ARGS__);
+#define OutputErrorStringWithT(str, ...)	_ftprintf(stderr, (str), ##__VA_ARGS__);
 
 #define OutputDiscLog(str, ...)			if (g_LogFile.fpDisc) _ftprintf(g_LogFile.fpDisc, _T(str), ##__VA_ARGS__);
-#define OutputDiscLogWithT(str, ...)	if (g_LogFile.fpDisc) _ftprintf(g_LogFile.fpDisc, str, ##__VA_ARGS__);
+#define OutputDiscLogWithT(str, ...)	if (g_LogFile.fpDisc) _ftprintf(g_LogFile.fpDisc, (str), ##__VA_ARGS__);
 #define OutputDiscWithLBALog(str, nLBA, ...) \
-	if (g_LogFile.fpDisc) _ftprintf(g_LogFile.fpDisc, _T(STR_LBA str), nLBA, (UINT)nLBA, ##__VA_ARGS__);
+	if (g_LogFile.fpDisc) _ftprintf(g_LogFile.fpDisc, _T(STR_LBA str), (nLBA), (UINT)(nLBA), ##__VA_ARGS__);
 #define OutputDiscWithLBALogWithT(str, nLBA, ...) \
-	if (g_LogFile.fpDisc) fwprintf(g_LogFile.fpDisc, STR_LBA str, nLBA, (UINT)nLBA, ##__VA_ARGS__);
+	if (g_LogFile.fpDisc) fwprintf(g_LogFile.fpDisc, STR_LBA str, (nLBA), (UINT)(nLBA), ##__VA_ARGS__);
 
 #define OutputVolDescLog(str, ...)		if (g_LogFile.fpVolDesc) _ftprintf(g_LogFile.fpVolDesc, _T(str), ##__VA_ARGS__);
-#define OutputVolDescLogWithT(str, ...)	if (g_LogFile.fpVolDesc) _ftprintf(g_LogFile.fpVolDesc, str, ##__VA_ARGS__);
+#define OutputVolDescLogWithT(str, ...)	if (g_LogFile.fpVolDesc) _ftprintf(g_LogFile.fpVolDesc, (str), ##__VA_ARGS__);
 #define OutputVolDescWithLBALog1(str1, nLBA, ...) \
-	if (g_LogFile.fpVolDesc) _ftprintf(g_LogFile.fpVolDesc, _T(OUTPUT_DHYPHEN_PLUS_STR_WITH_LBA_F(str1)), nLBA, (UINT)nLBA, ##__VA_ARGS__);
+	if (g_LogFile.fpVolDesc) _ftprintf(g_LogFile.fpVolDesc, _T(OUTPUT_DHYPHEN_PLUS_STR_WITH_LBA_F(str1)), (nLBA), (UINT)(nLBA), ##__VA_ARGS__);
 #define OutputVolDescWithLBALog2(str1, str2, nLBA, ...) \
-	if (g_LogFile.fpVolDesc) _ftprintf(g_LogFile.fpVolDesc, _T(OUTPUT_DHYPHEN_PLUS_STR_WITH_LBA_F(str1)) str2, nLBA, (UINT)nLBA, ##__VA_ARGS__);
+	if (g_LogFile.fpVolDesc) _ftprintf(g_LogFile.fpVolDesc, _T(OUTPUT_DHYPHEN_PLUS_STR_WITH_LBA_F(str1)) str2, (nLBA), (UINT)(nLBA), ##__VA_ARGS__);
 
 #define OutputDriveLog(str, ...)		if (g_LogFile.fpDrive) _ftprintf(g_LogFile.fpDrive, _T(str), ##__VA_ARGS__);
-#define OutputDriveLogWithT(str, ...)	if (g_LogFile.fpDrive) _ftprintf(g_LogFile.fpDrive, str, ##__VA_ARGS__);
+#define OutputDriveLogWithT(str, ...)	if (g_LogFile.fpDrive) _ftprintf(g_LogFile.fpDrive, (str), ##__VA_ARGS__);
 #define OutputDriveNoSupportLog(str, ...) \
 	if (g_LogFile.fpDrive) _ftprintf(g_LogFile.fpDrive, _T(OUTPUT_STR_NO_SUPPORT(str)), ##__VA_ARGS__);
 
 #define OutputMainInfoLog(str, ...)			if (g_LogFile.fpMainInfo) _ftprintf(g_LogFile.fpMainInfo, _T(str), ##__VA_ARGS__);
-#define OutputMainInfoLogWithT(str, ...)	if (g_LogFile.fpMainInfo) _ftprintf(g_LogFile.fpMainInfo, str, ##__VA_ARGS__);
+#define OutputMainInfoLogWithT(str, ...)	if (g_LogFile.fpMainInfo) _ftprintf(g_LogFile.fpMainInfo, (str), ##__VA_ARGS__);
 #define OutputMainInfoWithLBALog(str, nLBA, track, ...) \
-	if (g_LogFile.fpMainInfo) _ftprintf(g_LogFile.fpMainInfo, _T(STR_LBA STR_TRACK str), nLBA, (UINT)nLBA, track, ##__VA_ARGS__);
+	if (g_LogFile.fpMainInfo) _ftprintf(g_LogFile.fpMainInfo, _T(STR_LBA STR_TRACK str), (nLBA), (UINT)(nLBA), (track), ##__VA_ARGS__);
 #define OutputMainInfoWithLBALogWithT(str, nLBA, track, ...) \
-	if (g_LogFile.fpMainInfo) _ftprintf(g_LogFile.fpMainInfo, STR_LBA STR_TRACK str, nLBA, (UINT)nLBA, track, ##__VA_ARGS__);
+	if (g_LogFile.fpMainInfo) _ftprintf(g_LogFile.fpMainInfo, STR_LBA STR_TRACK str, (nLBA), (UINT)(nLBA), (track), ##__VA_ARGS__);
 
 #define OutputMainErrorLog(str, ...)		if (g_LogFile.fpMainError) _ftprintf(g_LogFile.fpMainError, _T(str), ##__VA_ARGS__);
-#define OutputMainErrorLogWithT(str, ...)	if (g_LogFile.fpMainError) _ftprintf(g_LogFile.fpMainError, str, ##__VA_ARGS__);
+#define OutputMainErrorLogWithT(str, ...)	if (g_LogFile.fpMainError) _ftprintf(g_LogFile.fpMainError, (str), ##__VA_ARGS__);
 #define OutputMainErrorWithLBALog(str, nLBA, track, ...) \
-	if (g_LogFile.fpMainError) _ftprintf(g_LogFile.fpMainError, _T(STR_LBA STR_TRACK str), nLBA, (UINT)nLBA, track, ##__VA_ARGS__);
+	if (g_LogFile.fpMainError) _ftprintf(g_LogFile.fpMainError, _T(STR_LBA STR_TRACK str), (nLBA), (UINT)(nLBA), (track), ##__VA_ARGS__);
 #define OutputMainErrorWithLBALogWithT(str, nLBA, track, ...) \
-	if (g_LogFile.fpMainError) _ftprintf(g_LogFile.fpMainError, STR_LBA STR_TRACK str, nLBA, (UINT)nLBA, track, ##__VA_ARGS__);
+	if (g_LogFile.fpMainError) _ftprintf(g_LogFile.fpMainError, STR_LBA STR_TRACK str, (nLBA), (UINT)(nLBA), (track), ##__VA_ARGS__);
 
 #define OutputSubInfoLog(str, ...)		if (g_LogFile.fpSubInfo) _ftprintf(g_LogFile.fpSubInfo, _T(str), ##__VA_ARGS__);
-#define OutputSubInfoLogWithT(str, ...)	if (g_LogFile.fpSubInfo) _ftprintf(g_LogFile.fpSubInfo, str, ##__VA_ARGS__);
+#define OutputSubInfoLogWithT(str, ...)	if (g_LogFile.fpSubInfo) _ftprintf(g_LogFile.fpSubInfo, (str), ##__VA_ARGS__);
 #define OutputSubInfoWithLBALog(str, nLBA, track, ...) \
-	if (g_LogFile.fpSubInfo) _ftprintf(g_LogFile.fpSubInfo, _T(STR_LBA STR_TRACK str), nLBA, (UINT)nLBA, track, ##__VA_ARGS__);
+	if (g_LogFile.fpSubInfo) _ftprintf(g_LogFile.fpSubInfo, _T(STR_LBA STR_TRACK str), (nLBA), (UINT)(nLBA), (track), ##__VA_ARGS__);
 #define OutputSubInfoWithLBALogWithT(str, nLBA, track, ...) \
-	if (g_LogFile.fpSubInfo) _ftprintf(g_LogFile.fpSubInfo, STR_LBA STR_TRACK str, nLBA, (UINT)nLBA, track, ##__VA_ARGS__);
+	if (g_LogFile.fpSubInfo) _ftprintf(g_LogFile.fpSubInfo, STR_LBA STR_TRACK str, (nLBA), (UINT)(nLBA), (track), ##__VA_ARGS__);
 
 #define OutputSubIntentionalLog(str, ...)		if (g_LogFile.fpSubIntention) _ftprintf(g_LogFile.fpSubIntention, _T(str), ##__VA_ARGS__);
-#define OutputSubIntentionalLogWithT(str, ...)	if (g_LogFile.fpSubIntention) _ftprintf(g_LogFile.fpSubIntention, str, ##__VA_ARGS__);
+#define OutputSubIntentionalLogWithT(str, ...)	if (g_LogFile.fpSubIntention) _ftprintf(g_LogFile.fpSubIntention, (str), ##__VA_ARGS__);
 
 #define OutputSubReadableLog(str, ...)		if (g_LogFile.fpSubReadable) _ftprintf(g_LogFile.fpSubReadable, _T(str), ##__VA_ARGS__);
 
 #define OutputSubErrorLog(str, ...)			if (g_LogFile.fpSubError) _ftprintf(g_LogFile.fpSubError, _T(str), ##__VA_ARGS__);
-#define OutputSubErrorLogWithT(str, ...)	if (g_LogFile.fpSubError) _ftprintf(g_LogFile.fpSubError, str, ##__VA_ARGS__);
+#define OutputSubErrorLogWithT(str, ...)	if (g_LogFile.fpSubError) _ftprintf(g_LogFile.fpSubError, (str), ##__VA_ARGS__);
 #define OutputSubErrorWithLBALog(str, nLBA, track, ...) \
-	if (g_LogFile.fpSubError) _ftprintf(g_LogFile.fpSubError, _T(STR_LBA STR_TRACK STR_SUB str), nLBA, (UINT)nLBA, track, ##__VA_ARGS__);
+	if (g_LogFile.fpSubError) _ftprintf(g_LogFile.fpSubError, _T(STR_LBA STR_TRACK STR_SUB str), (nLBA), (UINT)(nLBA), (track), ##__VA_ARGS__);
 #define OutputSubErrorWithLBALogWithT(str, nLBA, track, ...) \
-	if (g_LogFile.fpSubError) _ftprintf(g_LogFile.fpSubError, STR_LBA STR_TRACK STR_SUB str, nLBA, (UINT)nLBA, track, ##__VA_ARGS__);
+	if (g_LogFile.fpSubError) _ftprintf(g_LogFile.fpSubError, STR_LBA STR_TRACK STR_SUB str, (nLBA), (UINT)(nLBA), (track), ##__VA_ARGS__);
 
 #define OutputC2ErrorLog(str, ...)		if (g_LogFile.fpC2Error) _ftprintf(g_LogFile.fpC2Error, _T(str), ##__VA_ARGS__);
-#define OutputC2ErrorLogWithT(str, ...)	if (g_LogFile.fpC2Error) _ftprintf(g_LogFile.fpC2Error, str, ##__VA_ARGS__);
+#define OutputC2ErrorLogWithT(str, ...)	if (g_LogFile.fpC2Error) _ftprintf(g_LogFile.fpC2Error, (str), ##__VA_ARGS__);
 #define OutputC2ErrorWithLBALog(str, nLBA, ...) \
-	if (g_LogFile.fpC2Error) _ftprintf(g_LogFile.fpC2Error, _T(STR_LBA str), nLBA, (UINT)nLBA, ##__VA_ARGS__);
+	if (g_LogFile.fpC2Error) _ftprintf(g_LogFile.fpC2Error, _T(STR_LBA str), (nLBA), (UINT)(nLBA), ##__VA_ARGS__);
 #define OutputC2ErrorWithLBALogWithT(str, nLBA, ...) \
-	if (g_LogFile.fpC2Error) _ftprintf(g_LogFile.fpC2Error, STR_LBA str, nLBA, (UINT)nLBA, ##__VA_ARGS__);
+	if (g_LogFile.fpC2Error) _ftprintf(g_LogFile.fpC2Error, STR_LBA str, (nLBA), (UINT)(nLBA), ##__VA_ARGS__);
 
 #define OutputRawReadableLog(str, ...)		if (g_LogFile.fpRawReadable) _ftprintf(g_LogFile.fpRawReadable, _T(str), ##__VA_ARGS__);
 #define OutputMdsReadableLog(str, ...)		if (g_LogFile.fpMdsReadable) _ftprintf(g_LogFile.fpMdsReadable, _T(str), ##__VA_ARGS__);
 
 #define OutputCommandLineLog(str, ...)			if (g_LogFile.fpCommandLine) _ftprintf(g_LogFile.fpCommandLine, _T(str), ##__VA_ARGS__);
-#define OutputCommandLineLogWithT(str, ...)		if (g_LogFile.fpCommandLine) _ftprintf(g_LogFile.fpCommandLine, str, ##__VA_ARGS__);
+#define OutputCommandLineLogWithT(str, ...)		if (g_LogFile.fpCommandLine) _ftprintf(g_LogFile.fpCommandLine, (str), ##__VA_ARGS__);
 
 #define OutputLog(type, str, ...) \
 { \
-	INT t = type; \
+	INT t = (type); \
 	if ((t & standardOut) == standardOut) { \
 		OutputString(str, ##__VA_ARGS__); \
 	} \
@@ -242,7 +242,7 @@ extern _LOG_FILE g_LogFile;
 }
 #define OutputLogWithT(type, str, ...) \
 { \
-	INT t = type; \
+	INT t = (type); \
 	if ((t & standardOut) == standardOut) { \
 		OutputStringWithT(str, ##__VA_ARGS__); \
 	} \
@@ -292,17 +292,17 @@ extern _LOG_FILE g_LogFile;
 
 #define FcloseAndNull(fp) \
 { \
-	if (fp) { \
-		fclose(fp); \
-		fp = NULL; \
+	if ((fp)) { \
+		fclose((fp)); \
+		(fp) = NULL; \
 	} \
 }
 
 #define FreeAndNull(lpBuf) \
 { \
-	if (lpBuf) { \
-		free(lpBuf); \
-		lpBuf = NULL; \
+	if ((lpBuf)) { \
+		free((lpBuf)); \
+		(lpBuf) = NULL; \
 	} \
 }
 
@@ -508,7 +508,7 @@ VOID OutputMainChannel(
 	LPBYTE lpBuf,
 	LPCTSTR szLabel,
 	INT nLBA,
-	DWORD dwSize
+	size_t stSize
 );
 
 BOOL ConcatenateFromPregapToLeadout(

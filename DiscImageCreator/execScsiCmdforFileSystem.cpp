@@ -31,7 +31,7 @@
 #include "_external/mbedtls/aes.h"
 #include "_external/NonStandardFunction.h"
 
-BOOL ReadCDFor3DODirectory(
+static BOOL ReadCDFor3DODirectory(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
 	PDISC pDisc,
@@ -89,7 +89,7 @@ BOOL ReadCDFor3DODirectory(
 	return bRet;
 }
 
-VOID ManageEndOfDirectoryRecord(
+static VOID ManageEndOfDirectoryRecord(
 	LPINT nSectorNum,
 	BYTE byTransferLen,
 	UINT uiPaddingLen,
@@ -102,7 +102,7 @@ VOID ManageEndOfDirectoryRecord(
 	}
 }
 
-BOOL IsValidPositionAndDataLength(
+static BOOL IsValidPositionAndDataLength(
 	LPBYTE lpDirRec
 ) {
 	// check if stored LSB data is the same as MSB data
@@ -112,14 +112,14 @@ BOOL IsValidPositionAndDataLength(
 		lpDirRec[12] == lpDirRec[15] && lpDirRec[13] == lpDirRec[14];   // data length
 }
 
-BOOL IsValidMonthDay(
+static BOOL IsValidMonthDay(
 	LPBYTE lpDirRec
 ) {
 	return 1 <= lpDirRec[19] && lpDirRec[19] <= 12 && // month
 		1 <= lpDirRec[20] && lpDirRec[20] <= 31; // day
 }
 
-VOID AdjustOfs(
+static VOID AdjustOfs(
 	LPBYTE lpBuf,
 	PUINT puiOfs
 ) {
@@ -146,17 +146,17 @@ VOID AdjustOfs(
 	}
 }
 
-BOOL IsValidExtent(
+static BOOL IsValidExtent(
 	LPBYTE lpDirRec,
-	INT nDirOfs,
+	UINT uiDirOfs,
 	UINT uiPaddingSize
 ) {
-	if (lpDirRec[nDirOfs + uiPaddingSize + 2] == lpDirRec[nDirOfs + uiPaddingSize + 9] &&
-		lpDirRec[nDirOfs + uiPaddingSize + 3] == lpDirRec[nDirOfs + uiPaddingSize + 8] &&
-		lpDirRec[nDirOfs + uiPaddingSize + 4] == lpDirRec[nDirOfs + uiPaddingSize + 7] &&
-		lpDirRec[nDirOfs + uiPaddingSize + 5] == lpDirRec[nDirOfs + uiPaddingSize + 6]) {
-		if (!(lpDirRec[nDirOfs + uiPaddingSize + 2] == 0 && lpDirRec[nDirOfs + uiPaddingSize + 3] == 0 &&
-			lpDirRec[nDirOfs + uiPaddingSize + 4] == 0 && lpDirRec[nDirOfs + uiPaddingSize + 5] == 0)) {
+	if (lpDirRec[uiDirOfs + uiPaddingSize + 2] == lpDirRec[uiDirOfs + uiPaddingSize + 9] &&
+		lpDirRec[uiDirOfs + uiPaddingSize + 3] == lpDirRec[uiDirOfs + uiPaddingSize + 8] &&
+		lpDirRec[uiDirOfs + uiPaddingSize + 4] == lpDirRec[uiDirOfs + uiPaddingSize + 7] &&
+		lpDirRec[uiDirOfs + uiPaddingSize + 5] == lpDirRec[uiDirOfs + uiPaddingSize + 6]) {
+		if (!(lpDirRec[uiDirOfs + uiPaddingSize + 2] == 0 && lpDirRec[uiDirOfs + uiPaddingSize + 3] == 0 &&
+			lpDirRec[uiDirOfs + uiPaddingSize + 4] == 0 && lpDirRec[uiDirOfs + uiPaddingSize + 5] == 0)) {
 			return TRUE;
 		}
 	}
@@ -165,7 +165,7 @@ BOOL IsValidExtent(
 
 // https://forum.redump.info/viewtopic.php?p=26462#p26462
 //#define TBL_TEST
-BOOL ReadDirectoryRecordDetail(
+static BOOL ReadDirectoryRecordDetail(
 	PEXEC_TYPE pExecType,
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
@@ -303,17 +303,17 @@ BOOL ReadDirectoryRecordDetail(
 				lpDirRec[52] = 0xa4; lpDirRec[53] = 0x16; lpDirRec[54] = 0x08; lpDirRec[55] = 0x00;
 				lpDirRec[56] = 0x00; lpDirRec[57] = 0x08; lpDirRec[58] = 0x16; lpDirRec[59] = 0xa4;
 #endif
-				INT nDirOfs = 33 + lpDirRec[32];
+				UINT uiDirOfs = 33U + lpDirRec[32];
 				if (lpDirRec[32] % 2 == 0) {
-					nDirOfs++;
+					uiDirOfs++;
 				}
 
 				CONST UCHAR fileIdLen = (UCHAR)lpDirRec[32];
-				CONST PUCHAR fileId = (CONST PUCHAR)&lpDirRec[33];
+				CONST PUCHAR fileId = &lpDirRec[33];
 				CONST INT isDotOrDotDot =
 					(fileIdLen == 1 && (fileId[0] == 0x00 || fileId[0] == 0x01));
 
-				if (nDirOfs < lpDirRec[0]) {
+				if (uiDirOfs < lpDirRec[0]) {
 					OutputVolDescLog("LBA %d, Check if the directory record length (%u) is really correct -> ", nLBA, lpDirRec[0]);
 					// Check incorrect directory record length
 					LPBYTE lpNextDirRec = lpBuf + uiOfs + lpDirRec[0];
@@ -336,15 +336,15 @@ BOOL ReadDirectoryRecordDetail(
 						uiOfs += lpDirRec[0];
 					}
 					else {
-						for (; nDirOfs + uiPaddingSize < lpDirRec[0];) {
-							if (IsValidExtent(lpDirRec, nDirOfs, uiPaddingSize)) {
-								OutputVolDescLog("incorrect. Fixed it to %u\n", nDirOfs + uiPaddingSize);
+						for (; uiDirOfs + uiPaddingSize < lpDirRec[0];) {
+							if (IsValidExtent(lpDirRec, uiDirOfs, uiPaddingSize)) {
+								OutputVolDescLog("incorrect. Fixed it to %u\n", uiDirOfs + uiPaddingSize);
 								break;
 							}
 							uiPaddingSize++;
 						}
-						uiOfs += nDirOfs + uiPaddingSize;
-						if (nDirOfs + uiPaddingSize == lpDirRec[0]) {
+						uiOfs += uiDirOfs + uiPaddingSize;
+						if (uiDirOfs + uiPaddingSize == lpDirRec[0]) {
 							OutputVolDescLog("correct\n");
 						}
 					}
@@ -402,7 +402,7 @@ BOOL ReadDirectoryRecordDetail(
 				}
 			}
 			else {
-				UINT uiPaddingLen = DISC_MAIN_DATA_SIZE * (nSectorNum + 1) - uiOfs;
+				UINT uiPaddingLen = (UINT)(DISC_MAIN_DATA_SIZE * (nSectorNum + 1)) - uiOfs;
 				if (uiPaddingLen > MIN_LEN_DR) {
 					BYTE byNextLenDR = lpDirRec[MIN_LEN_DR];
 					BOOL bValidPos = IsValidPositionAndDataLength(lpDirRec + MIN_LEN_DR);
@@ -441,7 +441,7 @@ BOOL ReadDirectoryRecordDetail(
 	return TRUE;
 }
 
-BOOL ReadDirectoryRecord(
+static BOOL ReadDirectoryRecord(
 	PEXEC_TYPE pExecType,
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
@@ -455,14 +455,14 @@ BOOL ReadDirectoryRecord(
 	UINT uiDirPosNum
 ) {
 	LPBYTE bufDec = NULL;
-	DWORD dwMaxTransferLen = pDevice->dwMaxTransferLength;
+	UINT uiMaxTransferLen = pDevice->uiMaxTransferLength;
 	if (*pExecType == gd) {
-		bufDec = (LPBYTE)calloc(pDevice->dwMaxTransferLength, sizeof(BYTE));
+		bufDec = (LPBYTE)calloc(pDevice->uiMaxTransferLength, sizeof(BYTE));
 		if (!bufDec) {
 			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 			return FALSE;
 		}
-		dwMaxTransferLen = pDevice->dwMaxTransferLength * DISC_MAIN_DATA_SIZE / CD_RAW_SECTOR_SIZE;
+		uiMaxTransferLen = pDevice->uiMaxTransferLength * DISC_MAIN_DATA_SIZE / CD_RAW_SECTOR_SIZE;
 	}
 	BYTE byTransferLen = 1;
 	BYTE byRoop = byTransferLen;
@@ -481,35 +481,35 @@ BOOL ReadDirectoryRecord(
 
 		for (UINT uiPathTblIdx = 0; uiPathTblIdx < uiDirPosNum; uiPathTblIdx++) {
 			INT nLBA = (INT)pPathTblRec[uiPathTblIdx].uiPosOfDir;
-			if (pPathTblRec[uiPathTblIdx].uiDirSize > dwMaxTransferLen) {
+			if (pPathTblRec[uiPathTblIdx].uiDirSize > uiMaxTransferLen) {
 				// [FMT] Psychic Detective Series Vol. 4 - Orgel (Japan) (v1.0)
 				// [FMT] Psychic Detective Series Vol. 5 - Nightmare (Japan)
 				// [IBM - PC compatible] Maria 2 - Jutai Kokuchi no Nazo (Japan) (Disc 1)
 				// [IBM - PC compatible] PC Game Best Series Vol. 42 - J.B. Harold Series - Kiss of Murder - Satsui no Kuchizuke (Japan)
 				// [SS] Madou Monogatari (Japan)
 				// and more
-				SetCommandForTransferLength(pExecType, pDevice, pCdb, dwMaxTransferLen, &byTransferLen, &byRoop);
+				SetCommandForTransferLength(pExecType, pDevice, pCdb, uiMaxTransferLen, &byTransferLen, &byRoop);
 
-				DWORD additionalTransferLen = pPathTblRec[uiPathTblIdx].uiDirSize / dwMaxTransferLen;
-				OutputMainInfoLog("nLBA %d, uiDirSize: %lu*%lu, byTransferLen: %d*%lu [L:%d]\n"
-					, nLBA, dwMaxTransferLen, additionalTransferLen, byRoop, additionalTransferLen, __LINE__);
+				UINT uiAdditionalTransferLen = pPathTblRec[uiPathTblIdx].uiDirSize / uiMaxTransferLen;
+				OutputMainInfoLog("nLBA %d, uiDirSize: %u*%u, byTransferLen: %d*%u [L:%d]\n"
+					, nLBA, uiMaxTransferLen, uiAdditionalTransferLen, byRoop, uiAdditionalTransferLen, __LINE__);
 
-				for (DWORD n = 0; n < additionalTransferLen; n++) {
+				for (UINT n = 0; n < uiAdditionalTransferLen; n++) {
 					if (!ReadDirectoryRecordDetail(pExecType, pExtArg, pDevice, pDisc, pCdb, nLBA
 						, lpBuf, bufDec, byTransferLen, uiDirPosNum, uiLogicalBlkCoef, nSectorOfs, pPathTblRec, uiPathTblIdx)) {
 						continue;
 					}
 					nLBA += byRoop;
 				}
-				DWORD dwLastTblSize = pPathTblRec[uiPathTblIdx].uiDirSize % dwMaxTransferLen;
+				UINT uiLastTblSize = pPathTblRec[uiPathTblIdx].uiDirSize % uiMaxTransferLen;
 				if (*pExecType == gd) {
-					if (byRoop != 0 && additionalTransferLen != 0) {
-						dwLastTblSize = pPathTblRec[uiPathTblIdx].uiDirSize % (DISC_MAIN_DATA_SIZE * byRoop * additionalTransferLen);
+					if (byRoop != 0 && uiAdditionalTransferLen != 0) {
+						uiLastTblSize = pPathTblRec[uiPathTblIdx].uiDirSize % (DISC_MAIN_DATA_SIZE * (UINT)byRoop * uiAdditionalTransferLen);
 					}
 				}
-				if (dwLastTblSize != 0) {
-					SetCommandForTransferLength(pExecType, pDevice, pCdb, dwLastTblSize, &byTransferLen, &byRoop);
-					OutputMainInfoLog("nLBA %d, uiDirSize: %lu, byTransferLen: %d [L:%d]\n", nLBA, dwLastTblSize, byRoop, __LINE__);
+				if (uiLastTblSize != 0) {
+					SetCommandForTransferLength(pExecType, pDevice, pCdb, uiLastTblSize, &byTransferLen, &byRoop);
+					OutputMainInfoLog("nLBA %d, uiDirSize: %u, byTransferLen: %d [L:%d]\n", nLBA, uiLastTblSize, byRoop, __LINE__);
 
 					if (!ReadDirectoryRecordDetail(pExecType, pExtArg, pDevice, pDisc, pCdb, nLBA
 						, lpBuf, bufDec, byTransferLen, uiDirPosNum, uiLogicalBlkCoef, nSectorOfs, pPathTblRec, uiPathTblIdx)) {
@@ -542,7 +542,7 @@ BOOL ReadDirectoryRecord(
 	return bRet;
 }
 
-BOOL ReadPathTableRecord(
+static BOOL ReadPathTableRecord(
 	PEXEC_TYPE pExecType,
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
@@ -562,17 +562,17 @@ BOOL ReadPathTableRecord(
 #endif
 	BYTE byTransferLen = 1;
 	BYTE byRoop = byTransferLen;
-	DWORD dwBufSize = 0;
+	size_t stBufSize = 0;
 	if (*pExecType == gd) {
 		byTransferLen = 2;
-		dwBufSize = (CD_RAW_SECTOR_SIZE - (uiPathTblSize % CD_RAW_SECTOR_SIZE) + uiPathTblSize) * byTransferLen * 2;
+		stBufSize = (CD_RAW_SECTOR_SIZE - (uiPathTblSize % CD_RAW_SECTOR_SIZE) + uiPathTblSize) * byTransferLen * 2;
 	}
 	else {
-		dwBufSize = DISC_MAIN_DATA_SIZE - (uiPathTblSize % DISC_MAIN_DATA_SIZE) + uiPathTblSize;
+		stBufSize = DISC_MAIN_DATA_SIZE - (uiPathTblSize % DISC_MAIN_DATA_SIZE) + uiPathTblSize;
 	}
 	SetCommandForTransferLength(pExecType, pDevice, pCdb, uiPathTblSize, &byTransferLen, &byRoop);
 	
-	LPBYTE lpBuf = (LPBYTE)calloc(dwBufSize, sizeof(BYTE));
+	LPBYTE lpBuf = (LPBYTE)calloc(stBufSize, sizeof(BYTE));
 	if (!lpBuf) {
 		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 		return FALSE;
@@ -588,15 +588,15 @@ BOOL ReadPathTableRecord(
 			}
 		}
 		try {
-			if (uiPathTblSize > pDevice->dwMaxTransferLength) {
-				DWORD uiAdditionalTransferLen = uiPathTblSize / pDevice->dwMaxTransferLength;
-				SetCommandForTransferLength(pExecType, pDevice, pCdb, pDevice->dwMaxTransferLength, &byTransferLen, &byRoop);
+			if (uiPathTblSize > pDevice->uiMaxTransferLength) {
+				UINT uiAdditionalTransferLen = uiPathTblSize / pDevice->uiMaxTransferLength;
+				SetCommandForTransferLength(pExecType, pDevice, pCdb, pDevice->uiMaxTransferLength, &byTransferLen, &byRoop);
 
-				for (DWORD n = 0; n < uiAdditionalTransferLen; n++) {
-					OutputMainInfoLog("uiPathTblPos: %u, uiPathTblSize: %lu, byTransferLen: %d [L:%d]\n"
-						, uiPathTblPos + nSectorOfs, pDevice->dwMaxTransferLength, byRoop, __LINE__);
+				for (UINT n = 0; n < uiAdditionalTransferLen; n++) {
+					OutputMainInfoLog("uiPathTblPos: %d, uiPathTblSize: %u, byTransferLen: %d [L:%d]\n"
+						, (INT)uiPathTblPos + nSectorOfs, pDevice->uiMaxTransferLength, byRoop, __LINE__);
 					if (!ExecReadDisc(pExecType, pExtArg, pDevice, pDisc, pCdb
-						, (INT)uiPathTblPos + nSectorOfs, lpBuf + pDevice->dwMaxTransferLength * n, bufDec, byTransferLen, _T(__FUNCTION__), __LINE__)) {
+						, (INT)uiPathTblPos + nSectorOfs, lpBuf + pDevice->uiMaxTransferLength * n, bufDec, byTransferLen, _T(__FUNCTION__), __LINE__)) {
 						throw FALSE;
 					}
 					for (BYTE i = 0; i < byRoop; i++) {
@@ -604,26 +604,26 @@ BOOL ReadPathTableRecord(
 					}
 					uiPathTblPos += byTransferLen;
 				}
-				DWORD dwLastPathTblSize = uiPathTblSize % pDevice->dwMaxTransferLength;
-				SetCommandForTransferLength(pExecType, pDevice, pCdb, dwLastPathTblSize, &byTransferLen, &byRoop);
-				DWORD dwBufOfs = pDevice->dwMaxTransferLength * uiAdditionalTransferLen;
+				UINT uiLastPathTblSize = uiPathTblSize % pDevice->uiMaxTransferLength;
+				SetCommandForTransferLength(pExecType, pDevice, pCdb, uiLastPathTblSize, &byTransferLen, &byRoop);
+				UINT uiBufOfs = pDevice->uiMaxTransferLength * uiAdditionalTransferLen;
 
-				OutputMainInfoLog("uiPathTblPos: %u, uiPathTblSize: %lu, byTransferLen: %d [L:%d]\n"
-					, uiPathTblPos + nSectorOfs, dwLastPathTblSize, byRoop, __LINE__);
+				OutputMainInfoLog("uiPathTblPos: %d, uiPathTblSize: %u, byTransferLen: %d [L:%d]\n"
+					, (INT)uiPathTblPos + nSectorOfs, uiLastPathTblSize, byRoop, __LINE__);
 				if (!ExecReadDisc(pExecType, pExtArg, pDevice, pDisc, pCdb
-					, (INT)uiPathTblPos + nSectorOfs, lpBuf + dwBufOfs, bufDec, byTransferLen, _T(__FUNCTION__), __LINE__)) {
+					, (INT)uiPathTblPos + nSectorOfs, lpBuf + uiBufOfs, bufDec, byTransferLen, _T(__FUNCTION__), __LINE__)) {
 					throw FALSE;
 				}
 				for (BYTE i = 0; i < byRoop; i++) {
-					OutputMainChannel(fileMainInfo, lpBuf + dwBufOfs + DISC_MAIN_DATA_SIZE * i, NULL, (INT)uiPathTblPos + i, DISC_MAIN_DATA_SIZE);
+					OutputMainChannel(fileMainInfo, lpBuf + uiBufOfs + DISC_MAIN_DATA_SIZE * i, NULL, (INT)uiPathTblPos + i, DISC_MAIN_DATA_SIZE);
 				}
 				if (!OutputFsPathTableRecord(lpBuf, uiLogicalBlkCoef, uiPathTblPos, uiPathTblSize, bPathType, pPathTblRec, uiDirPosNum)) {
 					throw FALSE;
 				}
 			}
 			else {
-				OutputMainInfoLog("uiPathTblPos: %u, uiPathTblSize: %u, byTransferLen: %d [L:%d]\n"
-					, uiPathTblPos + nSectorOfs, uiPathTblSize, byRoop, __LINE__);
+				OutputMainInfoLog("uiPathTblPos: %d, uiPathTblSize: %u, byTransferLen: %d [L:%d]\n"
+					, (INT)uiPathTblPos + nSectorOfs, uiPathTblSize, byRoop, __LINE__);
 #ifdef TBL_TEST
 				FILE* fp = CreateOrOpenFile(_T("../test/pathTbl_DESTROYERCOMMAND_lba22"), NULL, NULL, NULL, NULL, _T(".bin"), _T("rb"), 0, 0);
 				DWORD dwFileSize = GetFileSize(0, fp);
@@ -656,7 +656,7 @@ BOOL ReadPathTableRecord(
 	return bRet;
 }
 
-BOOL ReadVolumeDescriptor(
+static BOOL ReadVolumeDescriptor(
 	PEXEC_TYPE pExecType,
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
@@ -739,7 +739,7 @@ BOOL ReadVolumeDescriptor(
 	return TRUE;
 }
 
-BOOL ReadCDForHfsCatalogFiles(
+static BOOL ReadCDForHfsCatalogFiles(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
 	CDB::_READ12 cdb,
@@ -785,7 +785,7 @@ BOOL ReadCDForHfsCatalogFiles(
 			}
 			nOfs += 14;
 		}
-		OutputString("\rReading CatalogFiles %u/%u", k + 1, n1stCatalogSector - 7);
+		OutputString("\rReading CatalogFiles %d/%d", k + 1, n1stCatalogSector - 7);
 	}
 	OutputString("\n");
 	return TRUE;
@@ -811,7 +811,7 @@ BOOL ReadCDForFileSystem(
 			LPBYTE pBuf = NULL;
 			LPBYTE lpBuf = NULL;
 			if (!GetAlignedCallocatedBuffer(pDevice, &pBuf,
-				(UINT)pDevice->dwMaxTransferLength, &lpBuf, _T(__FUNCTION__), __LINE__)) {
+				(UINT)pDevice->uiMaxTransferLength, &lpBuf, _T(__FUNCTION__), __LINE__)) {
 				return FALSE;
 			}
 			CDB::_READ12 cdb = {};
@@ -1015,7 +1015,7 @@ BOOL ReadGDForFileSystem(
 	LPBYTE pBuf = NULL;
 	LPBYTE lpBuf = NULL;
 	if (!GetAlignedCallocatedBuffer(pDevice, &pBuf,
-		(UINT)pDevice->dwMaxTransferLength, &lpBuf, _T(__FUNCTION__), __LINE__)) {
+		(UINT)pDevice->uiMaxTransferLength, &lpBuf, _T(__FUNCTION__), __LINE__)) {
 		return FALSE;
 	}
 	BOOL bRet = TRUE;
@@ -1164,7 +1164,7 @@ BOOL ReadDVDForFileSystem(
 			return FALSE;
 		}
 
-		DWORD dwTransferLenBak = transferLen.AsULong;
+		UINT uiTransferLenBak = transferLen.AsULong;
 		INT nLBABak = 0;
 		for (UINT i = 0; i < DISC_MAIN_DATA_SIZE * transferLen.AsULong; i += DISC_MAIN_DATA_SIZE, LBA.AsULong++) {
 			OutputFsVolumeDescriptorSequence(lpBuf + i, (INT)LBA.AsULong, &udf);
@@ -1176,9 +1176,9 @@ BOOL ReadDVDForFileSystem(
 				INT nLastLBAOfAVDP = 0;
 				REVERSE_BYTES(&cdb->TransferLength, &transferLen);
 
-				for (INT j = 0; j < 512; j++) {
-					LBA.AsULong = (ULONG)(udf.uiPartitionPos + udf.uiPartitionLen + j);
-					if (LBA.AsULong >= (ULONG)pDisc->SCSI.nAllLength) {
+				for (UINT j = 0; j < 512; j++) {
+					LBA.AsULong = udf.uiPartitionPos + udf.uiPartitionLen + j;
+					if (LBA.AsULong >= (UINT)pDisc->SCSI.nAllLength) {
 						break;
 					}
 					REVERSE_BYTES(&cdb->LogicalBlock[0], &LBA);
@@ -1194,7 +1194,7 @@ BOOL ReadDVDForFileSystem(
 						//   Logical Sector 256. 
 						//   Logical Sector (N - 256). 
 						//   N
-						OutputDiscLog("Detected Anchor Volume Descriptor Pointer: LBA %lu\n", LBA.AsULong);
+						OutputDiscLog("Detected Anchor Volume Descriptor Pointer: LBA %u\n", (UINT)LBA.AsULong);
 						nLastLBAOfAVDP = (INT)LBA.AsULong;
 						if (++nCnt == 2) {
 							break;
@@ -1208,14 +1208,14 @@ BOOL ReadDVDForFileSystem(
 						pDisc->SCSI.nAllLength = nLastLBAOfAVDP + 1;
 					}
 				}
-				transferLen.AsULong = dwTransferLenBak;
-				LBA.AsULong = (ULONG)nLBABak;
+				transferLen.AsULong = uiTransferLenBak;
+				LBA.AsULong = (UINT)nLBABak;
 			}
 		}
 
 		// for Integrity Sequence Extent
 		transferLen.AsULong = udf.uiLogicalVolumeIntegrityLen / DISC_MAIN_DATA_SIZE;
-		LBA.AsULong = (ULONG)udf.uiLogicalVolumeIntegrityPos;
+		LBA.AsULong = (UINT)udf.uiLogicalVolumeIntegrityPos;
 		REVERSE_BYTES(&cdb->TransferLength, &transferLen);
 		REVERSE_BYTES(&cdb->LogicalBlock[0], &LBA);
 		if (!ScsiPassThroughDirect(pExtArg, pDevice, cdb, CDB12GENERIC_LENGTH, lpBuf,
@@ -1229,7 +1229,7 @@ BOOL ReadDVDForFileSystem(
 #if 1
 		// for File Set Descriptor
 		transferLen.AsULong = udf.uiFSDLen / DISC_MAIN_DATA_SIZE;
-		LBA.AsULong = (ULONG)(udf.uiPartitionPos + udf.uiFSDPos);
+		LBA.AsULong = udf.uiPartitionPos + udf.uiFSDPos;
 		REVERSE_BYTES(&cdb->TransferLength, &transferLen);
 		REVERSE_BYTES(&cdb->LogicalBlock[0], &LBA);
 		if (!ScsiPassThroughDirect(pExtArg, pDevice, cdb, CDB12GENERIC_LENGTH, lpBuf,
@@ -1243,7 +1243,7 @@ BOOL ReadDVDForFileSystem(
 
 		// for File Entry
 		transferLen.AsULong = udf.uiFileEntryLen / DISC_MAIN_DATA_SIZE;
-		LBA.AsULong = (ULONG)(udf.uiPartitionPos + udf.uiFileEntryPos);
+		LBA.AsULong = udf.uiPartitionPos + udf.uiFileEntryPos;
 		REVERSE_BYTES(&cdb->TransferLength, &transferLen);
 		REVERSE_BYTES(&cdb->LogicalBlock[0], &LBA);
 		if (!ScsiPassThroughDirect(pExtArg, pDevice, cdb, CDB12GENERIC_LENGTH, lpBuf,
@@ -1262,7 +1262,7 @@ BOOL ReadDVDForFileSystem(
 			FileLen += 1;
 		}
 		transferLen.AsULong = FileLen;
-		LBA.AsULong = (ULONG)(udf.uiPartitionPos + udf.uiFSDPos);
+		LBA.AsULong = (UINT)(udf.uiPartitionPos + udf.uiFSDPos);
 		REVERSE_BYTES(&cdb->TransferLength, &transferLen);
 		REVERSE_BYTES(&cdb->LogicalBlock[0], &LBA);
 		if (!ScsiPassThroughDirect(pExtArg, pDevice, cdb, CDB12GENERIC_LENGTH, lpBuf,
@@ -1291,7 +1291,7 @@ BOOL ReadDVDForFileSystem(
 }
 
 // http://web.archive.org/web/20151026074806/http://home.comcast.net/~admiral_powerslave/dvddrives.html
-BOOL OutputXDVDFsDirectoryRecord(
+static BOOL OutputXDVDFsDirectoryRecord(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
 	CDB::_READ12* pCdb,
@@ -1355,12 +1355,13 @@ BOOL OutputXDVDFsDirectoryRecord(
 		OutputVolDescLog("%c", lpBuf[14 + i]);
 	}
 	OutputVolDescLog("\n\n");
-	UINT mod = (14 + lenOfFile) % sizeof(UINT);
+	CONST UINT uiAlignment = 4;
+	UINT mod = (14U + lenOfFile) % uiAlignment;
 	if (mod != 0) {
-		*lpOfs = (UINT)(14 + lenOfFile + sizeof(UINT) - mod);
+		*lpOfs = 14U + lenOfFile + uiAlignment - mod;
 	}
 	else {
-		*lpOfs = (UINT)(14 + lenOfFile);
+		*lpOfs = 14U + lenOfFile;
 	}
 
 	if (attribute == 0x10) {
@@ -1393,18 +1394,18 @@ BOOL ReadXBOXDirectoryRecord(
 	BYTE byScsiStatus = 0;
 	OutputMainInfoLog("uiDirTblSize: %u ", uiDirTblSize);
 	UINT uiReadSize = uiDirTblSize;
-	UINT nRoopCnt = uiReadSize / (UINT)pDevice->dwMaxTransferLength + 1;
-	if (uiDirTblSize > (UINT)pDevice->dwMaxTransferLength) {
-		uiReadSize = (UINT)pDevice->dwMaxTransferLength;
+	UINT uiRoopCnt = uiReadSize / pDevice->uiMaxTransferLength + 1;
+	if (uiDirTblSize > pDevice->uiMaxTransferLength) {
+		uiReadSize = pDevice->uiMaxTransferLength;
 		OutputMainInfoLog("--> %u ", uiReadSize);
 	}
 	FOUR_BYTE dirPos;
-	dirPos.AsULong = (ULONG)uiDirPos;
-	for (UINT i = 0; i < nRoopCnt; i++) {
+	dirPos.AsULong = uiDirPos;
+	for (UINT i = 0; i < uiRoopCnt; i++) {
 		pCdb->TransferLength[3] = (UCHAR)(uiReadSize / DISC_MAIN_DATA_SIZE);
 		REVERSE_BYTES(pCdb->LogicalBlock, &dirPos);
 
-		OutputMainInfoLog("uiDirPos: %lu, TransferLength: %u\n", dirPos.AsULong, pCdb->TransferLength[3]);
+		OutputMainInfoLog("uiDirPos: %u, TransferLength: %u\n", (UINT)dirPos.AsULong, pCdb->TransferLength[3]);
 		if (!ScsiPassThroughDirect(pExtArg, pDevice, pCdb, CDB12GENERIC_LENGTH, lpBuf,
 			SCSI_XFER_IN, uiReadSize, &byScsiStatus, _T(__FUNCTION__), __LINE__, TRUE)
 			|| byScsiStatus >= SCSISTAT_CHECK_CONDITION) {
@@ -1437,12 +1438,12 @@ BOOL ReadXBOXDirectoryRecord(
 				}
 			}
 		}
-		if (nRoopCnt > 1) {
-			uiDirTblSize -= (UINT)pDevice->dwMaxTransferLength;
+		if (uiRoopCnt > 1) {
+			uiDirTblSize -= pDevice->uiMaxTransferLength;
 			dirPos.AsULong += uiReadSize / DISC_MAIN_DATA_SIZE;
 			uiReadSize = uiDirTblSize;
-			if (uiDirTblSize > pDevice->dwMaxTransferLength) {
-				uiReadSize = (UINT)pDevice->dwMaxTransferLength;
+			if (uiDirTblSize > pDevice->uiMaxTransferLength) {
+				uiReadSize = pDevice->uiMaxTransferLength;
 			}
 		}
 	}
@@ -1453,24 +1454,24 @@ BOOL ReadXBOXDirectoryRecord(
 BOOL ReadXBOXFileSystem(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
-	DWORD dwStartLBA
+	UINT uiStartLBA
 ) {
 	LPBYTE pBuf = NULL;
 	LPBYTE lpBuf = NULL;
 	if (!GetAlignedCallocatedBuffer(pDevice, &pBuf,
-		(UINT)pDevice->dwMaxTransferLength, &lpBuf, _T(__FUNCTION__), __LINE__)) {
+		(UINT)pDevice->uiMaxTransferLength, &lpBuf, _T(__FUNCTION__), __LINE__)) {
 		return FALSE;
 	}
 	CDB::_READ12 cdb = {};
 	cdb.OperationCode = SCSIOP_READ12;
-	cdb.TransferLength[3] = (UCHAR)(pDevice->dwMaxTransferLength / DISC_MAIN_DATA_SIZE);
+	cdb.TransferLength[3] = (UCHAR)(pDevice->uiMaxTransferLength / DISC_MAIN_DATA_SIZE);
 	FOUR_BYTE LBA;
-	LBA.AsULong = dwStartLBA + 32;
+	LBA.AsULong = uiStartLBA + 32;
 	REVERSE_BYTES(&cdb.LogicalBlock, &LBA);
 
 	BYTE byScsiStatus = 0;
 	if (!ScsiPassThroughDirect(pExtArg, pDevice, &cdb, CDB12GENERIC_LENGTH, lpBuf,
-		SCSI_XFER_IN, pDevice->dwMaxTransferLength, &byScsiStatus, _T(__FUNCTION__), __LINE__, TRUE)
+		SCSI_XFER_IN, pDevice->uiMaxTransferLength, &byScsiStatus, _T(__FUNCTION__), __LINE__, TRUE)
 		|| byScsiStatus >= SCSISTAT_CHECK_CONDITION) {
 		FreeAndNull(pBuf);
 		return FALSE;
@@ -1502,8 +1503,7 @@ BOOL ReadXBOXFileSystem(
 	_TCHAR szTab[256] = {};
 	szTab[0] = _T('\t');
 	OutputString("Reading Xbox DirectoryRecord\n");
-	if (!ReadXBOXDirectoryRecord(
-		pExtArg, pDevice, &cdb, uiDirPos + (UINT)dwStartLBA, uiDirTblSize, (UINT)dwStartLBA, szTab)) {
+	if (!ReadXBOXDirectoryRecord(pExtArg, pDevice, &cdb, uiDirPos + uiStartLBA, uiDirTblSize, uiStartLBA, szTab)) {
 		FreeAndNull(pBuf);
 		return FALSE;
 	};
@@ -1511,7 +1511,7 @@ BOOL ReadXBOXFileSystem(
 	return TRUE;
 }
 
-BOOL ReadNintendoSystemHeader(
+static BOOL ReadNintendoSystemHeader(
 	LPCTSTR pszFullPath,
 	FILE** fp,
 	LPBYTE buf
@@ -1691,7 +1691,7 @@ BOOL ReadNintendoFileSystem(
 	return TRUE;
 }
 
-BOOL ReadPartitionTblEntry(
+static BOOL ReadPartitionTblEntry(
 	FILE* fp,
 	LPBYTE buf,
 	INT idx,
@@ -2045,7 +2045,7 @@ BOOL ReadWiiPartition(
 					, MAKEUINT64(MAKEUINT(MAKEWORD(buf[15], buf[14]), MAKEWORD(buf[13], buf[12]))
 						, MAKEUINT(MAKEWORD(buf[11], buf[10]), MAKEWORD(buf[9], buf[8])))
 				);
-				for (INT j = 0; j < 20; j++) {
+				for (size_t j = 0; j < 20; j++) {
 					OutputVolDescLog("%02x", buf[16 + j + i]);
 				}
 			}
@@ -2142,7 +2142,7 @@ BOOL ReadPs3DiscSfb(
 ) {
 	pCdb->TransferLength[3] = (UCHAR)(pDisc->BD.nSectorSizeForPs3DiscSfb);
 	FOUR_BYTE LBA;
-	LBA.AsULong = (ULONG)pDisc->BD.nLBAForPs3DiscSfb;
+	LBA.AsULong = (UINT)pDisc->BD.nLBAForPs3DiscSfb;
 	REVERSE_BYTES(pCdb->LogicalBlock, &LBA);
 
 	BYTE byScsiStatus = 0;
@@ -2190,7 +2190,7 @@ BOOL ReadPs3Pup(
 ) {
 	pCdb->TransferLength[3] = (UCHAR)(pDisc->BD.nSectorSizeForPup);
 	FOUR_BYTE LBA;
-	LBA.AsULong = (ULONG)pDisc->BD.nLBAForPup;
+	LBA.AsULong = (UINT)pDisc->BD.nLBAForPup;
 	REVERSE_BYTES(pCdb->LogicalBlock, &LBA);
 
 	BYTE byScsiStatus = 0;
@@ -2238,7 +2238,7 @@ BOOL ReadPs3Pup(
 		REVERSE_BYTES_QUAD(&size, lpBuf + 0x30 + 0x20 * i + 0x10);
 		REVERSE_BYTES(&sign_algorithm, lpBuf + 0x30 + 0x20 * i + 0x18);
 		OutputDiscLog(
-			"\tSegmentEntry[%lld]\n"
+			"\tSegmentEntry[%llu]\n"
 			"\t\t    ID: %#llx\n"
 			"\t\tOffset: %#llx\n"
 			"\t\t  Size: %#llx\n"
@@ -2247,12 +2247,12 @@ BOOL ReadPs3Pup(
 			, sign_algorithm.AsULong == 0 ? _T("HMAC-SHA1") : _T("HMAC-SHA256")
 		);
 		if (id.AsULongLong == 0x100) {
-			OutputDiscLog("\t\tversion: %.5s", lpBuf + offset.AsULongLong);
+			OutputDiscLog("\t\tversion: %.5" CHARWIDTH "s", lpBuf + offset.AsULongLong);
 		}
 		else if (id.AsULongLong == 0x101) {
 			OutputDiscLog("\t\tlicense.xml: ");
 			if (!strncmp((LPCCH)(lpBuf + offset.AsULongLong), "<xml", 4)) {
-				OutputDiscLog("%s", lpBuf + offset.AsULongLong);
+				OutputDiscLog("%" CHARWIDTH "s", lpBuf + offset.AsULongLong);
 				ULONGLONG remain = size.AsULongLong - (DISC_MAIN_DATA_SIZE - offset.AsULongLong);
 				UINT mod = remain % DISC_MAIN_DATA_SIZE;
 				UINT modSector = 0;
@@ -2261,7 +2261,7 @@ BOOL ReadPs3Pup(
 				}
 				ULONGLONG sectorSize = remain / DISC_MAIN_DATA_SIZE + modSector;
 				for (UINT j = 1; j <= sectorSize; j++) {
-					LBA.AsULong = (ULONG)pDisc->BD.nLBAForPup + j;
+					LBA.AsULong = (UINT)pDisc->BD.nLBAForPup + j;
 					REVERSE_BYTES(pCdb->LogicalBlock, &LBA);
 
 					if (!ScsiPassThroughDirect(pExtArg, pDevice, pCdb, CDB12GENERIC_LENGTH, buf,
@@ -2275,7 +2275,7 @@ BOOL ReadPs3Pup(
 						}
 					}
 					else {
-						OutputDiscLog("%s", buf);
+						OutputDiscLog("%" CHARWIDTH "s", buf);
 					}
 				}
 			}
@@ -2291,7 +2291,7 @@ BOOL ReadPs3Pup(
 		}
 		else if (id.AsULongLong == 0x103) {
 			ULONGLONG sectorSize = offset.AsULongLong / DISC_MAIN_DATA_SIZE;
-			LBA.AsULong = (ULONG)(pDisc->BD.nLBAForPup + sectorSize);
+			LBA.AsULong = (UINT)((ULONGLONG)pDisc->BD.nLBAForPup + sectorSize);
 			REVERSE_BYTES(pCdb->LogicalBlock, &LBA);
 
 			if (!ScsiPassThroughDirect(pExtArg, pDevice, pCdb, CDB12GENERIC_LENGTH, buf,
@@ -2299,7 +2299,7 @@ BOOL ReadPs3Pup(
 				|| byScsiStatus >= SCSISTAT_CHECK_CONDITION) {
 				return FALSE;
 			}
-			OutputDiscLog("\t\tupdate_flags.txt: %.5s", buf + offset.AsULongLong - DISC_MAIN_DATA_SIZE * sectorSize);
+			OutputDiscLog("\t\tupdate_flags.txt: %.5" CHARWIDTH "s", buf + offset.AsULongLong - DISC_MAIN_DATA_SIZE * sectorSize);
 		}
 		else if (id.AsULongLong == 0x104) {
 			OutputDiscLog("\t\tpatch_build.txt: abbr.\n");
@@ -2336,7 +2336,7 @@ BOOL ReadPs3Pup(
 		REVERSE_BYTES_QUAD(&segment_index, digestEntry + 0x20 * i);
 		memcpy(digest, digestEntry + 0x20 * i + 8, sizeof(digest));
 		OutputDiscLog(
-			"\tDigestEntry[%lld]\n"
+			"\tDigestEntry[%llu]\n"
 			"\t\t     Segment Index: %#llx\n"
 			"\t\tDigest (HMAC-SHA1): %02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x\n"
 			, i, segment_index.AsULongLong
@@ -2372,7 +2372,7 @@ BOOL ReadPs3ParamSfo(
 ) {
 	pCdb->TransferLength[3] = (UCHAR)(pDisc->BD.nSectorSizeForParamSfo[idx]);
 	FOUR_BYTE LBA;
-	LBA.AsULong = (ULONG)pDisc->BD.nLBAForParamSfo[idx];
+	LBA.AsULong = (UINT)pDisc->BD.nLBAForParamSfo[idx];
 	REVERSE_BYTES(pCdb->LogicalBlock, &LBA);
 
 	BYTE byScsiStatus = 0;
@@ -2398,9 +2398,11 @@ BOOL ReadPs3ParamSfo(
 		UINT data_offset; /** param_data offset (relative to start offset of data_table) */
 	} sfo_index_table_entry, *psfo_index_table_entry;
 
-	psfo_header header = (psfo_header)lpBuf;
+	sfo_header sfoHeader = {};
+	memcpy(&sfoHeader, lpBuf, sizeof(sfoHeader));
+	psfo_header header = &sfoHeader;
 	if (header->magic != 0x46535000) {
-		OutputDiscLog("LBA[%lu]: This PARAM.SFO is encrypted\n", LBA.AsULong);
+		OutputDiscLog("LBA[%u]: This PARAM.SFO is encrypted\n", (UINT)LBA.AsULong);
 		return TRUE;
 	}
 	OutputDiscLog(
@@ -2416,8 +2418,9 @@ BOOL ReadPs3ParamSfo(
 	LPBYTE keytable = lpBuf + header->key_table_start;
 	LPBYTE datatable = lpBuf + header->data_table_start;
 	for (UINT i = 0; i < header->tables_entries; i++) {
-		psfo_index_table_entry entry =
-			(psfo_index_table_entry)(lpBuf + sizeof(sfo_header) + sizeof(sfo_index_table_entry) * i);
+		sfo_index_table_entry sfoEntry = {};
+		memcpy(&sfoEntry, lpBuf + sizeof(sfo_header) + sizeof(sfoEntry) * i, sizeof(sfoEntry));
+		psfo_index_table_entry entry = &sfoEntry;
 #if 0
 		OutputDiscLog(
 			"\tkey_offset[%d]: %d\n"
@@ -2450,7 +2453,7 @@ BOOL ReadSACDFileSystem(
 	LPBYTE pBuf = NULL;
 	LPBYTE lpBuf = NULL;
 	if (!GetAlignedCallocatedBuffer(pDevice, &pBuf,
-		(UINT)pDevice->dwMaxTransferLength, &lpBuf, _T(__FUNCTION__), __LINE__)) {
+		(UINT)pDevice->uiMaxTransferLength, &lpBuf, _T(__FUNCTION__), __LINE__)) {
 		return FALSE;
 	}
 	CDB::_READ12 cdb = {};
@@ -2747,9 +2750,9 @@ BOOL ReadSACDFileSystem(
 		OUTPUT_DHYPHEN_PLUS_STR("Manufacture")
 		"\tManuf_Info_Signature: %.8" CHARWIDTH "s\n", &lpBuf[0]);
 
-	ULONG ulChToc[] = { (ULONG)mToc.TWOCH_TOC_1_Address , (ULONG)mToc.MC_TOC_1_Address, 0 };
-	for (ULONG c = 0; ulChToc[c] != 0; c++) {
-		LBA.AsULong = ulChToc[c];
+	UINT uiChToc[] = { (UINT)mToc.TWOCH_TOC_1_Address , (UINT)mToc.MC_TOC_1_Address, 0 };
+	for (UINT c = 0; uiChToc[c] != 0; c++) {
+		LBA.AsULong = uiChToc[c];
 		REVERSE_BYTES(&cdb.LogicalBlock, &LBA);
 
 		if (!ScsiPassThroughDirect(pExtArg, pDevice, &cdb, CDB12GENERIC_LENGTH, lpBuf,
@@ -2900,20 +2903,20 @@ BOOL ReadSACDFileSystem(
 				, i + 1, ACP_Ptr
 			);
 			if (AD_Ptr) {
-				OutputVolDescLog("\t         Area_Description: %s\n", &aToc.Area_Text[AD_Ptr]);
+				OutputVolDescLog("\t         Area_Description: %" CHARWIDTH "s\n", &aToc.Area_Text[AD_Ptr]);
 			}
 			if (AC_Ptr) {
-				OutputVolDescLog("\t          Area_Copyrightn: %s\n", &aToc.Area_Text[AC_Ptr]);
+				OutputVolDescLog("\t          Area_Copyrightn: %" CHARWIDTH "s\n", &aToc.Area_Text[AC_Ptr]);
 			}
 			if (ADP_Ptr) {
-				OutputVolDescLog("\tArea_Description_Phonetic: %s\n", &aToc.Area_Text[ADP_Ptr]);
+				OutputVolDescLog("\tArea_Description_Phonetic: %" CHARWIDTH "s\n", &aToc.Area_Text[ADP_Ptr]);
 			}
 			if (ACP_Ptr) {
-				OutputVolDescLog("\t  Area_Copyright_Phonetic: %s\n", &aToc.Area_Text[ACP_Ptr]);
+				OutputVolDescLog("\t  Area_Copyright_Phonetic: %" CHARWIDTH "s\n", &aToc.Area_Text[ACP_Ptr]);
 			}
 		}
 
-		LBA.AsULong = ulChToc[c] + 1;
+		LBA.AsULong = uiChToc[c] + 1;
 		REVERSE_BYTES(&cdb.LogicalBlock, &LBA);
 
 		if (!ScsiPassThroughDirect(pExtArg, pDevice, &cdb, CDB12GENERIC_LENGTH, lpBuf,
@@ -2936,25 +2939,25 @@ BOOL ReadSACDFileSystem(
 			"\t Track_List_1_Signature: %.8" CHARWIDTH "s\n"
 			, &lpBuf[0]
 		);
-		for (INT i = 0; i < aToc.Number_of_Track; i++) {
+		for (UINT i = 0; i < aToc.Number_of_Track; i++) {
 			tList1.Track_Start_Address[i] = MAKEUINT(
 				MAKEWORD(lpBuf[0xb + sizeof(UINT) * i], lpBuf[0xa + sizeof(UINT) * i])
 				, MAKEWORD(lpBuf[0x9 + sizeof(UINT) * i], lpBuf[0x8 + sizeof(UINT) * i]));
 			OutputVolDescLog(
-				"\tTrack_Start_Address[%02d]: %9u (%#x)\n"
+				"\tTrack_Start_Address[%02u]: %9u (%#x)\n"
 				, i + 1, tList1.Track_Start_Address[i], tList1.Track_Start_Address[i]
 			);
 		}
-		for (INT i = 0; i < aToc.Number_of_Track; i++) {
+		for (UINT i = 0; i < aToc.Number_of_Track; i++) {
 			tList1.Track_Length[i] = MAKEUINT(
 				MAKEWORD(lpBuf[0x407 + sizeof(UINT) * i], lpBuf[0x406 + sizeof(UINT) * i])
 				, MAKEWORD(lpBuf[0x405 + sizeof(UINT) * i], lpBuf[0x404 + sizeof(UINT) * i]));
 			OutputVolDescLog(
-				"\t       Track_Length[%02d]: %9u (%#x)\n"
+				"\t       Track_Length[%02u]: %9u (%#x)\n"
 				, i + 1, tList1.Track_Length[i], tList1.Track_Length[i]
 			);
 		}
-		LBA.AsULong = ulChToc[c] + 2;
+		LBA.AsULong = uiChToc[c] + 2;
 		REVERSE_BYTES(&cdb.LogicalBlock, &LBA);
 
 		if (!ScsiPassThroughDirect(pExtArg, pDevice, &cdb, CDB12GENERIC_LENGTH, lpBuf,
@@ -3005,7 +3008,7 @@ BOOL ReadSACDFileSystem(
 			);
 		}
 
-		LBA.AsULong = ulChToc[c] + 3;
+		LBA.AsULong = uiChToc[c] + 3;
 		REVERSE_BYTES(&cdb.LogicalBlock, &LBA);
 		cdb.TransferLength[3] = 2;
 
@@ -3030,7 +3033,7 @@ BOOL ReadSACDFileSystem(
 		}
 
 		if (aToc.Access_List_Ptr) {
-			LBA.AsULong = ulChToc[c] + aToc.Access_List_Ptr;
+			LBA.AsULong = uiChToc[c] + aToc.Access_List_Ptr;
 			REVERSE_BYTES(&cdb.LogicalBlock, &LBA);
 			cdb.TransferLength[3] = 32;
 
@@ -3110,7 +3113,7 @@ BOOL ReadSACDFileSystem(
 		}
 
 		if (aToc.Track_Text_Ptr) {
-			LBA.AsULong = ulChToc[c] + aToc.Track_Text_Ptr;
+			LBA.AsULong = uiChToc[c] + aToc.Track_Text_Ptr;
 			REVERSE_BYTES(&cdb.LogicalBlock, &LBA);
 			cdb.TransferLength[3] = 1;
 
@@ -3134,10 +3137,10 @@ BOOL ReadSACDFileSystem(
 				, &lpBuf[0]
 			);
 			for (INT h = 0; h < aToc.Txt_Ch.Number_of_Text_Channels; h++) {
-				for (INT i = 0; i < aToc.Number_of_Track; i++) {
+				for (UINT i = 0; i < aToc.Number_of_Track; i++) {
 					TTxt.Track_Text_Item_Ptr[h][i] = MAKEWORD(lpBuf[0x9 + sizeof(USHORT) * i], lpBuf[0x8 + sizeof(USHORT) * i]);
 					OutputVolDescLog(
-						"\tTrack_Text_Item_Ptr[%d][%02d]: %d (%#x)\n"
+						"\tTrack_Text_Item_Ptr[%d][%02u]: %d (%#x)\n"
 						, h + 1, i + 1, TTxt.Track_Text_Item_Ptr[h][i], TTxt.Track_Text_Item_Ptr[h][i]
 					);
 				}
@@ -3147,7 +3150,7 @@ BOOL ReadSACDFileSystem(
 			if (track_text_size == 0 || track_text_size % DISC_MAIN_DATA_SIZE) {
 				track_text_sector++;
 			}
-			LBA.AsULong = ulChToc[c] + aToc.Track_Text_Ptr + (TTxt.Track_Text_Item_Ptr[0][0] / DISC_MAIN_DATA_SIZE);
+			LBA.AsULong = uiChToc[c] + aToc.Track_Text_Ptr + (TTxt.Track_Text_Item_Ptr[0][0] / DISC_MAIN_DATA_SIZE);
 			REVERSE_BYTES(&cdb.LogicalBlock, &LBA);
 			cdb.TransferLength[3] = (UCHAR)track_text_sector;
 
@@ -3170,67 +3173,67 @@ BOOL ReadSACDFileSystem(
 						for (int j = 0; j < n_item; j++) {
 							switch (lpBuf[nOfs]) {
 							case 1:
-								OutputVolDescLog("\t              Title[%d][%02d]: %s\n"
+								OutputVolDescLog("\t              Title[%d][%02d]: %" CHARWIDTH "s\n"
 									, h + 1, i + 1, &lpBuf[nOfs + 2]);
 								break;
 							case 2:
-								OutputVolDescLog("\t          Performer[%d][%02d]: %s\n"
+								OutputVolDescLog("\t          Performer[%d][%02d]: %" CHARWIDTH "s\n"
 									, h + 1, i + 1, &lpBuf[nOfs + 2]);
 								break;
 							case 3:
-								OutputVolDescLog("\t         Songwriter[%d][%02d]: %s\n"
+								OutputVolDescLog("\t         Songwriter[%d][%02d]: %" CHARWIDTH "s\n"
 									, h + 1, i + 1, &lpBuf[nOfs + 2]);
 								break;
 							case 4:
-								OutputVolDescLog("\t           Composer[%d][%02d]: %s\n"
+								OutputVolDescLog("\t           Composer[%d][%02d]: %" CHARWIDTH "s\n"
 									, h + 1, i + 1, &lpBuf[nOfs + 2]);
 								break;
 							case 5:
-								OutputVolDescLog("\t           Arranger[%d][%02d]: %s\n"
+								OutputVolDescLog("\t           Arranger[%d][%02d]: %" CHARWIDTH "s\n"
 									, h + 1, i + 1, &lpBuf[nOfs + 2]);
 								break;
 							case 6:
-								OutputVolDescLog("\t            Message[%d][%02d]: %s\n"
+								OutputVolDescLog("\t            Message[%d][%02d]: %" CHARWIDTH "s\n"
 									, h + 1, i + 1, &lpBuf[nOfs + 2]);
 								break;
 							case 7:
-								OutputVolDescLog("\t      Extra Message[%d][%02d]: %s\n"
+								OutputVolDescLog("\t      Extra Message[%d][%02d]: %" CHARWIDTH "s\n"
 									, h + 1, i + 1, &lpBuf[nOfs + 2]);
 								break;
 							case 8:
-								OutputVolDescLog("\t          Copyright[%d][%02d]: %s\n"
+								OutputVolDescLog("\t          Copyright[%d][%02d]: %" CHARWIDTH "s\n"
 									, h + 1, i + 1, &lpBuf[nOfs + 2]);
 								break;
 							case 129:
-								OutputVolDescLog("\t        Title, phonetic text[%d][%02d]: %s\n"
+								OutputVolDescLog("\t        Title, phonetic text[%d][%02d]: %" CHARWIDTH "s\n"
 									, h + 1, i + 1, &lpBuf[nOfs + 2]);
 								break;
 							case 130:
-								OutputVolDescLog("\t    Performer, phonetic text[%d][%02d]: %s\n"
+								OutputVolDescLog("\t    Performer, phonetic text[%d][%02d]: %" CHARWIDTH "s\n"
 									, h + 1, i + 1, &lpBuf[nOfs + 2]);
 								break;
 							case 131:
-								OutputVolDescLog("\t   Songwriter, phonetic text[%d][%02d]: %s\n"
+								OutputVolDescLog("\t   Songwriter, phonetic text[%d][%02d]: %" CHARWIDTH "s\n"
 									, h + 1, i + 1, &lpBuf[nOfs + 2]);
 								break;
 							case 132:
-								OutputVolDescLog("\t     Composer, phonetic text[%d][%02d]: %s\n"
+								OutputVolDescLog("\t     Composer, phonetic text[%d][%02d]: %" CHARWIDTH "s\n"
 									, h + 1, i + 1, &lpBuf[nOfs + 2]);
 								break;
 							case 133:
-								OutputVolDescLog("\t     Arranger, phonetic text[%d][%02d]: %s\n"
+								OutputVolDescLog("\t     Arranger, phonetic text[%d][%02d]: %" CHARWIDTH "s\n"
 									, h + 1, i + 1, &lpBuf[nOfs + 2]);
 								break;
 							case 134:
-								OutputVolDescLog("\t      Message, phonetic text[%d][%02d]: %s\n"
+								OutputVolDescLog("\t      Message, phonetic text[%d][%02d]: %" CHARWIDTH "s\n"
 									, h + 1, i + 1, &lpBuf[nOfs + 2]);
 								break;
 							case 135:
-								OutputVolDescLog("\tExtra Message, phonetic text[%d][%02d]: %s\n"
+								OutputVolDescLog("\tExtra Message, phonetic text[%d][%02d]: %" CHARWIDTH "s\n"
 									, h + 1, i + 1, &lpBuf[nOfs + 2]);
 								break;
 							case 136:
-								OutputVolDescLog("\t    Copyright, phonetic text[%d][%02d]: %s\n"
+								OutputVolDescLog("\t    Copyright, phonetic text[%d][%02d]: %" CHARWIDTH "s\n"
 									, h + 1, i + 1, &lpBuf[nOfs + 2]);
 								break;
 							default:

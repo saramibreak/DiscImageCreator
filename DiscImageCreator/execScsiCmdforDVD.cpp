@@ -73,7 +73,7 @@ BOOL ReadDVDReverse(
 		UINT uiRetryCnt = 0;
 		FOUR_BYTE LBA;
 		for (INT nLBA = nLastLBA; nStartLBA <= nLBA; nLBA--) {
-			LBA.AsULong = (ULONG)nLBA;
+			LBA.AsULong = (UINT)nLBA;
 			REVERSE_BYTES(&cdb.LogicalBlock, &LBA);
 
 			if (!ScsiPassThroughDirect(pExtArg, pDevice, &cdb, CDB12GENERIC_LENGTH, lpBuf,
@@ -116,7 +116,7 @@ BOOL ReadDVDReverse(
 		}
 		INT nTotal = nLastLBA - nStartLBA + 1;
 		for (INT i = 1; i <= nTotal; i++) {
-			_fseeki64(fpRev, -DISC_MAIN_DATA_SIZE * static_cast<long long>(i), SEEK_END);
+			_fseeki64(fpRev, -DISC_MAIN_DATA_SIZE * (LONGLONG)i, SEEK_END);
 			if (fread(lpBuf, sizeof(BYTE), DISC_MAIN_DATA_SIZE, fpRev) < DISC_MAIN_DATA_SIZE) {
 				OutputErrorString("Failed to read [F:%s][L:%d]\n", _T(__FUNCTION__), __LINE__);
 				return FALSE;
@@ -159,7 +159,7 @@ BOOL ReadDVD(
 	LPBYTE pBuf = NULL;
 	try {
 		if (NULL == (pBuf = (LPBYTE)calloc(
-			pDevice->dwMaxTransferLength + pDevice->AlignmentMask, sizeof(BYTE)))) {
+			pDevice->uiMaxTransferLength + pDevice->AlignmentMask, sizeof(BYTE)))) {
 			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 			throw FALSE;
 		}
@@ -169,21 +169,21 @@ BOOL ReadDVD(
 		if (pExtArg->byFua) {
 			cdb.ForceUnitAccess = TRUE;
 		}
-		DWORD dwLayer0MiddleZone =
-			pDisc->DVD.dwXboxStartPsn - pDisc->DVD.dwDVDStartPsn - pDisc->DVD.dwLayer0SectorLength;
-		DWORD dwLayer1MiddleZone = dwLayer0MiddleZone;
+		UINT uiLayer0MiddleZone =
+			pDisc->DVD.uiXboxStartPsn - pDisc->DVD.uiDVDStartPsn - pDisc->DVD.uiLayer0SectorLength;
+		UINT uiLayer1MiddleZone = uiLayer0MiddleZone;
 		INT nTotalLength = pDisc->SCSI.nAllLength;
 		if (*pExecType == xbox) {
 			OutputDiscLog(OUTPUT_DHYPHEN_PLUS_STR("TotalLength")
 				"\t    L0 + L1 data: %7d (%#x)\n"
-				"\t+      L1 Middle: %7lu (%#lx)\n"
-				"\t+       L1 Video: %7lu (%#lx)\n"
+				"\t+      L1 Middle: %7u (%#x)\n"
+				"\t+       L1 Video: %7u (%#x)\n"
 				"\t------------------------------------\n"
 				, nTotalLength, (UINT)nTotalLength
-				, dwLayer1MiddleZone, dwLayer1MiddleZone
-				, pDisc->DVD.dwLayer1SectorLength, pDisc->DVD.dwLayer1SectorLength
+				, uiLayer1MiddleZone, uiLayer1MiddleZone
+				, pDisc->DVD.uiLayer1SectorLength, pDisc->DVD.uiLayer1SectorLength
 			);
-			nTotalLength += (INT)(dwLayer1MiddleZone + pDisc->DVD.dwLayer1SectorLength);
+			nTotalLength += (INT)(uiLayer1MiddleZone + pDisc->DVD.uiLayer1SectorLength);
 			OutputDiscLog(
 				"\t                  %7d (%#x)\n", nTotalLength, (UINT)nTotalLength);
 #if 1
@@ -198,17 +198,17 @@ BOOL ReadDVD(
 				);
 			}
 #endif
-			OutputDiscLog("\tLayerBreak: %7lu (L0 Video: %lu, L0 Middle: %lu, L0 Game: %lu)\n"
-				, pDisc->DVD.dwLayer0SectorLength + dwLayer0MiddleZone + pDisc->DVD.dwXboxLayer0SectorLength
-				, pDisc->DVD.dwLayer0SectorLength, dwLayer0MiddleZone, pDisc->DVD.dwXboxLayer0SectorLength
+			OutputDiscLog("\tLayerBreak: %7u (L0 Video: %u, L0 Middle: %u, L0 Game: %u)\n"
+				, pDisc->DVD.uiLayer0SectorLength + uiLayer0MiddleZone + pDisc->DVD.uiXboxLayer0SectorLength
+				, pDisc->DVD.uiLayer0SectorLength, uiLayer0MiddleZone, pDisc->DVD.uiXboxLayer0SectorLength
 			);
 		}
 		else if (*pExecType == xboxswap) {
-			pDisc->SCSI.nAllLength = XBOX_SIZE + (INT)pDisc->DVD.dwXboxSwapOfs;
+			pDisc->SCSI.nAllLength = XBOX_SIZE + (INT)pDisc->DVD.uiXboxSwapOfs;
 			nTotalLength = pDisc->SCSI.nAllLength;
 		}
 		else if (*pExecType == xgd2swap || *pExecType == xgd3swap) {
-			pDisc->SCSI.nAllLength = pExtArg->nAllSectors + (INT)pDisc->DVD.dwXboxSwapOfs;
+			pDisc->SCSI.nAllLength = pExtArg->nAllSectors + (INT)pDisc->DVD.uiXboxSwapOfs;
 			nTotalLength = pDisc->SCSI.nAllLength;
 		}
 		if (!ReadDVDForFileSystem(pExecType, pExtArg, pDevice, pDisc, &cdb, lpBuf)) {
@@ -226,7 +226,7 @@ BOOL ReadDVD(
 			nTotalLength = pDisc->SCSI.nAllLength;
 		}
 		if (*pExecType == xbox) {
-			if (!ReadXBOXFileSystem(pExtArg, pDevice, pDisc->DVD.dwXboxStartPsn - pDisc->DVD.dwDVDStartPsn)) {
+			if (!ReadXBOXFileSystem(pExtArg, pDevice, pDisc->DVD.uiXboxStartPsn - pDisc->DVD.uiDVDStartPsn)) {
 				throw FALSE;
 			}
 		}
@@ -302,14 +302,14 @@ BOOL ReadDVD(
 		UINT uiRetryCnt = 0;
 
 		FOUR_BYTE transferLen;
-		transferLen.AsULong = pDevice->dwMaxTransferLength / DISC_MAIN_DATA_SIZE;
+		transferLen.AsULong = pDevice->uiMaxTransferLength / DISC_MAIN_DATA_SIZE;
 		REVERSE_BYTES(&cdb.TransferLength, &transferLen);
 		if (pDisc->PROTECT.byExist == arccos || pDisc->PROTECT.byExist == ripGuard ||
 			pExtArg->byPadSector || pExtArg->byRange) {
 			transferLen.AsULong = 1;
 			REVERSE_BYTES(&cdb.TransferLength, &transferLen);
 		}
-		DWORD dwTransferLenOrg = transferLen.AsULong;
+		UINT uiTransferLenOrg = transferLen.AsULong;
 		FOUR_BYTE LBA;
 		INT nStart = 0;
 		INT nLast = pDisc->SCSI.nAllLength;
@@ -324,17 +324,17 @@ BOOL ReadDVD(
 				if ((nLBA == XBOX_LAYER_BREAK && *pExecType == xboxswap) ||
 					(nLBA == XGD2_LAYER_BREAK && *pExecType == xgd2swap) || 
 					(nLBA == XGD3_LAYER_BREAK && *pExecType == xgd3swap)) {
-					nLBA += (INT)pDisc->DVD.dwXboxSwapOfs;
-					transferLen.AsULong = dwTransferLenOrg;
+					nLBA += (INT)pDisc->DVD.uiXboxSwapOfs;
+					transferLen.AsULong = (UINT)(uiTransferLenOrg);
 					REVERSE_BYTES(&cdb.TransferLength, &transferLen);
 				}
-				if (pDisc->DVD.securitySectorRange[i][0] <= (DWORD)nLBA &&
-					(DWORD)nLBA <= pDisc->DVD.securitySectorRange[i][1] + 1) {
-					if ((DWORD)nLBA == pDisc->DVD.securitySectorRange[i][1] + 1) {
+				if (pDisc->DVD.securitySectorRange[i][0] <= (UINT)nLBA &&
+					(UINT)nLBA <= pDisc->DVD.securitySectorRange[i][1] + 1) {
+					if ((UINT)nLBA == pDisc->DVD.securitySectorRange[i][1] + 1) {
 						i++;
 						if (pExtArg->byNoSkipSS) {
 							bSetErrorSectorRange = FALSE;
-							transferLen.AsULong = dwTransferLenOrg;
+							transferLen.AsULong = uiTransferLenOrg;
 							REVERSE_BYTES(&cdb.TransferLength, &transferLen);
 						}
 					}
@@ -344,8 +344,8 @@ BOOL ReadDVD(
 							REVERSE_BYTES(&cdb.TransferLength, &transferLen);
 						}
 						else {
-							if (transferLen.AsULong != dwTransferLenOrg) {
-								transferLen.AsULong = dwTransferLenOrg;
+							if (transferLen.AsULong != uiTransferLenOrg) {
+								transferLen.AsULong = uiTransferLenOrg;
 								REVERSE_BYTES(&cdb.TransferLength, &transferLen);
 							}
 							ZeroMemory(lpBuf, DISC_MAIN_DATA_SIZE * transferLen.AsULong);
@@ -354,22 +354,22 @@ BOOL ReadDVD(
 						}
 					}
 				}
-				else if (transferLen.AsULong > (DWORD)(pDisc->DVD.securitySectorRange[i][0] - nLBA)) {
-					transferLen.AsULong = (DWORD)(pDisc->DVD.securitySectorRange[i][0] - nLBA);
+				else if (transferLen.AsULong > pDisc->DVD.securitySectorRange[i][0] - (UINT)nLBA) {
+					transferLen.AsULong = pDisc->DVD.securitySectorRange[i][0] - (UINT)nLBA;
 					REVERSE_BYTES(&cdb.TransferLength, &transferLen);
 				}
 			}
 
-			if (*pExecType == xboxswap && transferLen.AsULong > (DWORD)(XBOX_LAYER_BREAK - nLBA) && XBOX_LAYER_BREAK - nLBA != 0) {
-				transferLen.AsULong = (DWORD)(XBOX_LAYER_BREAK - nLBA);
+			if (*pExecType == xboxswap && transferLen.AsULong > (UINT)(XBOX_LAYER_BREAK - nLBA) && XBOX_LAYER_BREAK - nLBA != 0) {
+				transferLen.AsULong = (UINT)(XBOX_LAYER_BREAK - nLBA);
 				REVERSE_BYTES(&cdb.TransferLength, &transferLen);
 			}
-			else if (*pExecType == xgd2swap && transferLen.AsULong > (DWORD)(XGD2_LAYER_BREAK - nLBA) && XGD2_LAYER_BREAK - nLBA != 0) {
-				transferLen.AsULong = (DWORD)(XGD2_LAYER_BREAK - nLBA);
+			else if (*pExecType == xgd2swap && transferLen.AsULong > (UINT)(XGD2_LAYER_BREAK - nLBA) && XGD2_LAYER_BREAK - nLBA != 0) {
+				transferLen.AsULong = (UINT)(XGD2_LAYER_BREAK - nLBA);
 				REVERSE_BYTES(&cdb.TransferLength, &transferLen);
 			}
-			else if (*pExecType == xgd3swap && transferLen.AsULong > (DWORD)(XGD3_LAYER_BREAK - nLBA) && XGD3_LAYER_BREAK - nLBA != 0) {
-				transferLen.AsULong = (DWORD)(XGD3_LAYER_BREAK - nLBA);
+			else if (*pExecType == xgd3swap && transferLen.AsULong > (UINT)(XGD3_LAYER_BREAK - nLBA) && XGD3_LAYER_BREAK - nLBA != 0) {
+				transferLen.AsULong = (UINT)(XGD3_LAYER_BREAK - nLBA);
 				REVERSE_BYTES(&cdb.TransferLength, &transferLen);
 			}
 			else if (transferLen.AsULong != 1 && pDisc->PROTECT.byExist == physicalErr &&
@@ -377,8 +377,8 @@ BOOL ReadDVD(
 				transferLen.AsULong = 1;
 				REVERSE_BYTES(&cdb.TransferLength, &transferLen);
 			}
-			else if (transferLen.AsULong > (DWORD)(pDisc->SCSI.nAllLength - nLBA)) {
-				transferLen.AsULong = (DWORD)(pDisc->SCSI.nAllLength - nLBA);
+			else if (transferLen.AsULong > (UINT)(pDisc->SCSI.nAllLength - nLBA)) {
+				transferLen.AsULong = (UINT)(pDisc->SCSI.nAllLength - nLBA);
 				REVERSE_BYTES(&cdb.TransferLength, &transferLen);
 			}
 
@@ -392,14 +392,14 @@ BOOL ReadDVD(
 				}
 				continue;
 			}
-			LBA.AsULong = (ULONG)nLBA;
+			LBA.AsULong = (UINT)nLBA;
 			REVERSE_BYTES(&cdb.LogicalBlock, &LBA);
 
 			if (!ScsiPassThroughDirect(pExtArg, pDevice, &cdb, CDB12GENERIC_LENGTH, lpBuf,
 				SCSI_XFER_IN, DISC_MAIN_DATA_SIZE * transferLen.AsULong, &byScsiStatus, _T(__FUNCTION__), __LINE__, TRUE)
 				|| byScsiStatus >= SCSISTAT_CHECK_CONDITION) {
-				if (IsXbox(pExecType) && !(pDisc->DVD.securitySectorRange[i][0] <= (DWORD)nLBA &&
-					(DWORD)nLBA <= pDisc->DVD.securitySectorRange[i][1] + 1)) {
+				if (IsXbox(pExecType) && !(pDisc->DVD.securitySectorRange[i][0] <= (UINT)nLBA &&
+					(UINT)nLBA <= pDisc->DVD.securitySectorRange[i][1] + 1)) {
 					if (++uiRetryCnt <= pExtArg->uiMaxRereadNum) {
 						nLBA -= (INT)transferLen.AsULong;
 						OutputLog(standardOut | fileMainError,
@@ -446,7 +446,7 @@ BOOL ReadDVD(
 							bErrorForward = TRUE;
 						}
 						if (pExtArg->uiSkipSectors) {
-							nLBA += pExtArg->uiSkipSectors - 1;
+							nLBA += (INT)(pExtArg->uiSkipSectors - 1);
 						}
 						continue;
 					}
@@ -509,35 +509,35 @@ BOOL ReadDVD(
 				uiRetryCnt = 0;
 			}
 			WriteBufWithCalc(pExtArg, lpBuf, DISC_MAIN_DATA_SIZE, transferLen.AsULong, fp, pHash);
-			OutputString("\rCreating iso(LBA) %8lu/%8d", nLBA + transferLen.AsULong, nTotalLength);
+			OutputString("\rCreating iso(LBA) %8u/%8d", (UINT)nLBA + (UINT)transferLen.AsULong, nTotalLength);
 		}
 		if (*pExecType == xbox) {
 			if (!SetLockState(pExtArg, pDevice, 0)) {
 				throw FALSE;
 			}
-			transferLen.AsULong = dwTransferLenOrg;
+			transferLen.AsULong = uiTransferLenOrg;
 			ZeroMemory(lpBuf, DISC_MAIN_DATA_SIZE * transferLen.AsULong);
-			DWORD dwEndOfMiddle = pDisc->SCSI.nAllLength + dwLayer1MiddleZone;
+			UINT uiEndOfMiddle = (UINT)pDisc->SCSI.nAllLength + uiLayer1MiddleZone;
 #if 1
 			if (nTotalLength > 4000000) {
-				dwEndOfMiddle += 4096;
+				uiEndOfMiddle += 4096;
 			}
 #endif
-			for (DWORD j = (DWORD)pDisc->SCSI.nAllLength; j < dwEndOfMiddle; j += transferLen.AsULong) {
-				if (transferLen.AsULong > dwEndOfMiddle - j) {
-					transferLen.AsULong = dwEndOfMiddle - j;
+			for (UINT j = (UINT)pDisc->SCSI.nAllLength; j < uiEndOfMiddle; j += transferLen.AsULong) {
+				if (transferLen.AsULong > uiEndOfMiddle - j) {
+					transferLen.AsULong = uiEndOfMiddle - j;
 				}
 				WriteBufWithCalc(pExtArg, lpBuf, DISC_MAIN_DATA_SIZE, transferLen.AsULong, fp, pHash);
-				OutputString("\rCreating iso(LBA) %8lu/%8d", j + transferLen.AsULong, nTotalLength);
+				OutputString("\rCreating iso(LBA) %8u/%8d", j + (UINT)transferLen.AsULong, nTotalLength);
 			}
-			transferLen.AsULong = dwTransferLenOrg;
+			transferLen.AsULong = uiTransferLenOrg;
 			REVERSE_BYTES(&cdb.TransferLength, &transferLen);
-			DWORD dwEndOfDvd = pDisc->DVD.dwLayer0SectorLength + pDisc->DVD.dwLayer1SectorLength;
+			UINT uiEndOfDvd = pDisc->DVD.uiLayer0SectorLength + pDisc->DVD.uiLayer1SectorLength;
 
 			FOUR_BYTE tmpLen;
-			for (tmpLen.AsULong = pDisc->DVD.dwLayer0SectorLength; tmpLen.AsULong < dwEndOfDvd; tmpLen.AsULong += transferLen.AsULong) {
-				if (transferLen.AsULong > dwEndOfDvd - tmpLen.AsULong) {
-					transferLen.AsULong = dwEndOfDvd - tmpLen.AsULong;
+			for (tmpLen.AsULong = pDisc->DVD.uiLayer0SectorLength; tmpLen.AsULong < uiEndOfDvd; tmpLen.AsULong += transferLen.AsULong) {
+				if (transferLen.AsULong > uiEndOfDvd - tmpLen.AsULong) {
+					transferLen.AsULong = uiEndOfDvd - tmpLen.AsULong;
 					REVERSE_BYTES(&cdb.TransferLength, &transferLen);
 				}
 				REVERSE_BYTES(&cdb.LogicalBlock, &tmpLen);
@@ -547,7 +547,7 @@ BOOL ReadDVD(
 					throw FALSE;
 				}
 				WriteBufWithCalc(pExtArg, lpBuf, DISC_MAIN_DATA_SIZE, transferLen.AsULong, fp, pHash);
-				OutputString("\rCreating iso(LBA) %8lu/%8d", dwEndOfMiddle + pDisc->DVD.dwLayer1SectorLength, nTotalLength);
+				OutputString("\rCreating iso(LBA) %8u/%8d", uiEndOfMiddle + pDisc->DVD.uiLayer1SectorLength, nTotalLength);
 			}
 		}
 		_tcsncpy(pHash->pHashChunk[pHash->uiIndex].szFnameAndExt, szFnameAndExt, sizeof(szFnameAndExt));
@@ -562,7 +562,7 @@ BOOL ReadDVD(
 	return bRet;
 }
 
-BOOL IsSupported0xE7Type1(
+static BOOL IsSupported0xE7Type1(
 	PDEVICE pDevice
 ) {
 	if (!strncmp(pDevice->szProductId, "RW/DVD GCC-4160N", DRIVE_PRODUCT_ID_SIZE) ||
@@ -573,7 +573,7 @@ BOOL IsSupported0xE7Type1(
 	return FALSE;
 }
 
-BOOL IsSupported0xE7Type2_1(
+static BOOL IsSupported0xE7Type2_1(
 	PDEVICE pDevice
 ) {
 	if (!strncmp(pDevice->szProductId, "RW/DVD GCC-4241N", DRIVE_PRODUCT_ID_SIZE) ||
@@ -584,7 +584,7 @@ BOOL IsSupported0xE7Type2_1(
 	return FALSE;
 }
 
-BOOL IsSupported0xE7Type2_2(
+static BOOL IsSupported0xE7Type2_2(
 	PDEVICE pDevice
 ) {
 	if (!strncmp(pDevice->szProductId, "RW/DVD GCC-4242N", DRIVE_PRODUCT_ID_SIZE)
@@ -594,7 +594,7 @@ BOOL IsSupported0xE7Type2_2(
 	return FALSE;
 }
 
-BOOL IsSupported0xE7Type3(
+static BOOL IsSupported0xE7Type3(
 	PDEVICE pDevice
 ) {
 	if (!strncmp(pDevice->szProductId, "CDRW/DVD GCC4244", DRIVE_PRODUCT_ID_SIZE) ||
@@ -611,7 +611,7 @@ BOOL IsSupported0xE7Type3(
 	return FALSE;
 }
 
-BOOL IsSupported0xE7Type4(
+static BOOL IsSupported0xE7Type4(
 	PDEVICE pDevice
 ) {
 	if (// comfirmed
@@ -652,7 +652,7 @@ BOOL IsSupported0xE7Type4(
 	return FALSE;
 }
 
-BOOL IsSupported0xE7(
+static BOOL IsSupported0xE7(
 	PDEVICE pDevice
 ) {
 	if (IsSupported0xE7Type1(pDevice) ||
@@ -665,16 +665,7 @@ BOOL IsSupported0xE7(
 	return FALSE;
 }
 
-BOOL IsLiteOn(
-	PDEVICE pDevice
-) {
-	if (!strncmp(pDevice->szVendorId, "LITE-ON ", DRIVE_VENDOR_ID_SIZE)) {
-		return TRUE;
-	}
-	return FALSE;
-}
-
-BOOL IsNintendoDisc(
+static BOOL IsNintendoDisc(
 	PDISC pDisc
 ) {
 	if (pDisc->SCSI.nAllLength == GAMECUBE_SIZE ||
@@ -706,7 +697,7 @@ BOOL ReadDVDRaw(
 	FILE* fpRaw = NULL;
 	_TCHAR szMode[4] = _T("wb");
 	if (pExtArg->byResume || pExtArg->byFix) {
-		strcpy(szMode, _T("rb+"));
+		_tcscpy(szMode, _T("rb+"));
 	}
 	_TCHAR szFnameAndExtRaw[_MAX_FNAME + _MAX_EXT] = {};
 	_TCHAR pszOutPath[_MAX_PATH] = {};
@@ -721,7 +712,7 @@ BOOL ReadDVDRaw(
 	LPBYTE pBuf = NULL;
 	BOOL bRet = TRUE;
 	BOOL bNintendoDisc = IsNintendoDisc(pDisc);
-	DWORD dwSectorSize = DVD_RAW_SECTOR_SIZE_2064;
+	UINT uiSectorSize = DVD_RAW_SECTOR_SIZE_2064;
 	INT nLast = pDisc->SCSI.nAllLength;
 	BOOL bScrambled = FALSE;
 	LPBYTE workBuf = NULL; // for sector size 2304
@@ -735,15 +726,15 @@ BOOL ReadDVDRaw(
 		}
 		FOUR_BYTE transferLen;
 		transferLen.AsULong = 16;
-		DWORD memBlkSize = 1;
+		UINT memBlkSize = 1;
 		if (NULL == (pBuf = (LPBYTE)calloc(
-			(size_t)dwSectorSize * transferLen.AsULong * 5 + pDevice->AlignmentMask, sizeof(BYTE)))) {
+			(size_t)uiSectorSize * transferLen.AsULong * 5 + pDevice->AlignmentMask, sizeof(BYTE)))) {
 			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 			throw FALSE;
 		}
 		LPBYTE lpBuf = (LPBYTE)ConvParagraphBoundary(pDevice, pBuf);
 		INT nCmdType = 0;
-		DWORD baseAddr = 0x80000000;
+		UINT baseAddr = 0x80000000;
 		BYTE cdblen = CDB10GENERIC_LENGTH;
 		// for dumping from memory
 		BYTE CacheCmd[CDB12GENERIC_LENGTH] = {};
@@ -784,27 +775,27 @@ BOOL ReadDVDRaw(
 			CacheCmd[2] = 0x49; // I
 			CacheCmd[3] = 0x54; // T
 			CacheCmd[4] = 0x01; // read MCU memory sub-command
-			CacheCmd[10] = HIBYTE(LOWORD(dwSectorSize * transferLen.AsULong));
-			CacheCmd[11] = LOBYTE(LOWORD(dwSectorSize * transferLen.AsULong));
+			CacheCmd[10] = HIBYTE(LOWORD(uiSectorSize * transferLen.AsULong));
+			CacheCmd[11] = LOBYTE(LOWORD(uiSectorSize * transferLen.AsULong));
 			cdblen = CDB12GENERIC_LENGTH;
 		}
 		else {
-			if (!GetReadBufParamAndSize(pDevice, CacheCmd, &dwSectorSize, &bScrambled)) {
+			if (!GetReadBufParamAndSize(pDevice, CacheCmd, &uiSectorSize, &bScrambled)) {
 				throw FALSE;
 			}
-			if (dwSectorSize == 768) {
-				dwSectorSize = DVD_RAW_SECTOR_SIZE_2304; // 2400h * 4 / transferLen.AsULong
-				if (NULL == (workBuf = (LPBYTE)calloc((size_t)(dwSectorSize * transferLen.AsULong), sizeof(BYTE)))) {
+			if (uiSectorSize == 768) {
+				uiSectorSize = DVD_RAW_SECTOR_SIZE_2304; // 2400h * 4 / transferLen.AsULong
+				if (NULL == (workBuf = (LPBYTE)calloc(uiSectorSize * transferLen.AsULong, sizeof(BYTE)))) {
 					OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 					throw FALSE;
 				}
 			}
-			CacheCmd[6] = LOBYTE(HIWORD(dwSectorSize * transferLen.AsULong));
-			CacheCmd[7] = HIBYTE(LOWORD(dwSectorSize * transferLen.AsULong));
-			CacheCmd[8] = LOBYTE(LOWORD(dwSectorSize * transferLen.AsULong));
+			CacheCmd[6] = LOBYTE(HIWORD(uiSectorSize * transferLen.AsULong));
+			CacheCmd[7] = HIBYTE(LOWORD(uiSectorSize * transferLen.AsULong));
+			CacheCmd[8] = LOBYTE(LOWORD(uiSectorSize * transferLen.AsULong));
 		}
-		OutputString("Rawdump command [0]:%#04x [1]:%#04x [2]:%#04x, Sector size:%ld, Scrambled:%s\n"
-			, CacheCmd[0], CacheCmd[1], CacheCmd[2], dwSectorSize, bScrambled == 1 ? "Yes" : "No");
+		OutputString("Rawdump command [0]:%#04x [1]:%#04x [2]:%#04x, Sector size:%u, Scrambled:%s\n"
+			, CacheCmd[0], CacheCmd[1], CacheCmd[2], uiSectorSize, bScrambled == 1 ? _T("Yes") : _T("No"));
 
 		// for dumping from the disc
 		CDB::_READ12 ReadCdb = {};
@@ -825,9 +816,9 @@ BOOL ReadDVDRaw(
 		}
 		FlushLog();
 
-		DWORD transferAndMemSize = transferLen.AsULong * memBlkSize;
+		UINT transferAndMemSize = transferLen.AsULong * memBlkSize;
 		INT nLBA = 0;
-		DWORD sectorNum = 0x30000;
+		UINT sectorNum = 0x30000;
 		if (pExtArg->byFix) {
 			UINT pos = pDisc->DVD.fixNum * 16;
 			nLBA = (INT)pos;
@@ -835,31 +826,31 @@ BOOL ReadDVDRaw(
 		}
 		if (pExtArg->byResume) {
 			INT64 size = (INT64)GetFileSize64(0, fpRaw);
-			_fseeki64(fpRaw, size - dwSectorSize, SEEK_SET);
-			if (fread(lpBuf, sizeof(BYTE), dwSectorSize, fpRaw) < dwSectorSize) {
+			_fseeki64(fpRaw, size - (LONGLONG)uiSectorSize, SEEK_SET);
+			if (fread(lpBuf, sizeof(BYTE), uiSectorSize, fpRaw) < uiSectorSize) {
 				OutputErrorString("Failed to read [F:%s][L:%d]\n", _T(__FUNCTION__), __LINE__);
 				return FALSE;
 			}
 			_fseeki64(fpRaw, size, SEEK_SET);
-			sectorNum = MAKEDWORD(MAKEWORD(lpBuf[3], lpBuf[2]), MAKEWORD(lpBuf[1], 0)) + 1;
-			OutputString("Start resuming -> Last sector num: %6lx\n", sectorNum);
-			nLBA = (INT)(size / dwSectorSize);
+			sectorNum = MAKEUINT(MAKEWORD(lpBuf[3], lpBuf[2]), MAKEWORD(lpBuf[1], 0)) + 1;
+			OutputString("Start resuming -> Last sector num: %6x\n", sectorNum);
+			nLBA = (INT)(size / (LONGLONG)uiSectorSize);
 			_fseeki64(fpRaw, 0, SEEK_SET);
-			for (DWORD n = 0x30000; n < sectorNum; n += transferAndMemSize) {
-				if (fread(lpBuf, sizeof(BYTE), dwSectorSize * transferAndMemSize, fpRaw) < dwSectorSize * transferAndMemSize) {
+			for (UINT n = 0x30000; n < sectorNum; n += transferAndMemSize) {
+				if (fread(lpBuf, sizeof(BYTE), uiSectorSize * transferAndMemSize, fpRaw) < uiSectorSize * transferAndMemSize) {
 					OutputErrorString("Failed to read [F:%s][L:%d]\n", _T(__FUNCTION__), __LINE__);
 					return FALSE;
 				}
-				DWORD num = MAKEDWORD(MAKEWORD(lpBuf[3], lpBuf[2]), MAKEWORD(lpBuf[1], 0));
+				UINT num = MAKEUINT(MAKEWORD(lpBuf[3], lpBuf[2]), MAKEWORD(lpBuf[1], 0));
 				if (n != num) {
-					OutputString("\nDetected bad sector. Expected sector num: %6lx, Got sector num: %6lx\n", n, num);
+					OutputString("\nDetected bad sector. Expected sector num: %6x, Got sector num: %6x\n", n, num);
 					sectorNum = n;
-					_fseeki64(fpRaw, (sectorNum - 0x30000) * dwSectorSize, SEEK_SET);
+					_fseeki64(fpRaw, ((LONGLONG)sectorNum - 0x30000) * (LONGLONG)uiSectorSize, SEEK_SET);
 					UINT64 tmpPos = (UINT64)_ftelli64(fpRaw);
-					nLBA = (INT)(tmpPos / dwSectorSize);
+					nLBA = (INT)(tmpPos / uiSectorSize);
 					break;
 				}
-				OutputString("\rChecking sector num: %6lx", n);
+				OutputString("\rChecking sector num: %6x", n);
 			}
 			OutputString("\n");
 		}
@@ -882,20 +873,20 @@ BOOL ReadDVDRaw(
 		}
 
 		BYTE byScsiStatus = 0;
-		DWORD readAddrForHG[] = {
-			baseAddr + 0 * transferLen.AsULong * dwSectorSize,
-			baseAddr + 1 * transferLen.AsULong * dwSectorSize,
-			baseAddr + 2 * transferLen.AsULong * dwSectorSize,
-			baseAddr + 3 * transferLen.AsULong * dwSectorSize,
-			baseAddr + 4 * transferLen.AsULong * dwSectorSize
+		UINT readAddrForHG[] = {
+			baseAddr + 0 * transferLen.AsULong * uiSectorSize,
+			baseAddr + 1 * transferLen.AsULong * uiSectorSize,
+			baseAddr + 2 * transferLen.AsULong * uiSectorSize,
+			baseAddr + 3 * transferLen.AsULong * uiSectorSize,
+			baseAddr + 4 * transferLen.AsULong * uiSectorSize
 		};
-		DWORD dwReadSize = (DWORD)DISC_MAIN_DATA_SIZE * transferLen.AsULong;
-		DWORD dwRawReadSize = dwSectorSize * transferLen.AsULong;
-		DWORD dwOfs[] = {
-			0, dwSectorSize, dwSectorSize * 2, dwSectorSize * 3, dwSectorSize * 4,
-			dwSectorSize * 5, dwSectorSize * 6, dwSectorSize * 7, dwSectorSize * 8,
-			dwSectorSize * 9, dwSectorSize * 10, dwSectorSize * 11, dwSectorSize * 12,
-			dwSectorSize * 13, dwSectorSize * 14, dwSectorSize * 15
+		UINT uiReadSize = (UINT)DISC_MAIN_DATA_SIZE * transferLen.AsULong;
+		UINT uiRawReadSize = uiSectorSize * transferLen.AsULong;
+		UINT uiOfs[] = {
+			0, uiSectorSize, uiSectorSize * 2, uiSectorSize * 3, uiSectorSize * 4,
+			uiSectorSize * 5, uiSectorSize * 6, uiSectorSize * 7, uiSectorSize * 8,
+			uiSectorSize * 9, uiSectorSize * 10, uiSectorSize * 11, uiSectorSize * 12,
+			uiSectorSize * 13, uiSectorSize * 14, uiSectorSize * 15
 		};
 		UINT uiRetryCnt = 0;
 		BOOL bRetry = FALSE;
@@ -908,53 +899,54 @@ BOOL ReadDVDRaw(
 			bOutputMsg = FALSE;
 		}
 		if (pExtArg->byRange) {
-			if (nStartLBA % transferLen.AsULong) {
-				OutputString("[INFO] startLBA of /ra must be a multiple of 16. It's fixed %d -> %lu\n"
-					, nStartLBA, nStartLBA - nStartLBA % transferLen.AsULong);
-				nStartLBA -= (INT)(nStartLBA % transferLen.AsULong);
+			CONST INT nRemainder = nStartLBA % (INT)transferLen.AsULong;
+			if (nRemainder) {
+				OutputString("[INFO] startLBA of /ra must be a multiple of 16. It's fixed %d -> %d\n"
+					, nStartLBA, nStartLBA - nRemainder);
+				nStartLBA -= nRemainder;
 			}
 			nLBA = nStartLBA;
 			nLast = nLastLBA;
-			sectorNum = (DWORD)(0x30000 + nStartLBA);
+			sectorNum = (UINT)(0x30000 + nStartLBA);
 		}
 		for (; nLBA < nLast; nLBA += (INT)transferAndMemSize) {
 			if (pExtArg->byFix) {
-				_fseeki64(fpRaw, dwSectorSize * nLBA, SEEK_SET);
+				_fseeki64(fpRaw, (LONGLONG)uiSectorSize * nLBA, SEEK_SET);
 			}
 			if ((INT)sectorNum == nLast + 0x30000) {
 				break;
 			}
 			if ((INT)transferAndMemSize > nLast - nLBA) {
 				if (memBlkSize != 1) {
-					memBlkSize = (DWORD)(nLast - nLBA) / transferLen.AsULong;
+					memBlkSize = (UINT)(nLast - nLBA) / transferLen.AsULong;
 				}
 				else {
-					transferLen.AsULong = (ULONG)(nLast - nLBA);
-					dwReadSize = (DWORD)DISC_MAIN_DATA_SIZE * transferLen.AsULong;
-					dwRawReadSize = dwSectorSize * transferLen.AsULong;
+					transferLen.AsULong = (UINT)(nLast - nLBA);
+					uiReadSize = DISC_MAIN_DATA_SIZE * transferLen.AsULong;
+					uiRawReadSize = uiSectorSize * transferLen.AsULong;
 					REVERSE_BYTES(&ReadCdb.TransferLength, &transferLen);
 
 					if (IsSupported0xE7(pDevice)) {
-						CacheCmd[10] = HIBYTE(LOWORD(dwSectorSize * transferLen.AsULong));
-						CacheCmd[11] = LOBYTE(LOWORD(dwSectorSize * transferLen.AsULong));
+						CacheCmd[10] = HIBYTE(LOWORD(uiSectorSize * transferLen.AsULong));
+						CacheCmd[11] = LOBYTE(LOWORD(uiSectorSize * transferLen.AsULong));
 					}
 					else {
-						CacheCmd[6] = LOBYTE(HIWORD(dwSectorSize * transferLen.AsULong));
-						CacheCmd[7] = HIBYTE(LOWORD(dwSectorSize * transferLen.AsULong));
-						CacheCmd[8] = LOBYTE(LOWORD(dwSectorSize * transferLen.AsULong));
+						CacheCmd[6] = LOBYTE(HIWORD(uiSectorSize * transferLen.AsULong));
+						CacheCmd[7] = HIBYTE(LOWORD(uiSectorSize * transferLen.AsULong));
+						CacheCmd[8] = LOBYTE(LOWORD(uiSectorSize * transferLen.AsULong));
 					}
 				}
 				transferAndMemSize = transferLen.AsULong * memBlkSize;
 			}
-			LBA.AsULong = (ULONG)nLBA;
+			LBA.AsULong = (UINT)nLBA;
 			REVERSE_BYTES(&ReadCdb.LogicalBlock, &LBA);
 			// store the data frame to the drive cache memory
 			if (!ScsiPassThroughDirect(pExtArg, pDevice, &ReadCdb, CDB12GENERIC_LENGTH, lpBuf,
-				SCSI_XFER_IN, dwReadSize, &byScsiStatus, _T(__FUNCTION__), __LINE__, bOutputMsg)
+				SCSI_XFER_IN, uiReadSize, &byScsiStatus, _T(__FUNCTION__), __LINE__, bOutputMsg)
 				|| byScsiStatus >= SCSISTAT_CHECK_CONDITION) {
 				if (IsSupported0xE7(pDevice)) {
-					FillMemory(lpBuf, dwSectorSize * transferAndMemSize, 0x00);
-					fwrite(lpBuf, sizeof(BYTE), (size_t)dwSectorSize * transferLen.AsULong, fpRaw);
+					FillMemory(lpBuf, uiSectorSize * transferAndMemSize, 0x00);
+					fwrite(lpBuf, sizeof(BYTE), (size_t)uiSectorSize * transferLen.AsULong, fpRaw);
 					sectorNum += transferAndMemSize;
 					bReadErr = TRUE;
 					continue;
@@ -995,10 +987,10 @@ BOOL ReadDVDRaw(
 					CacheCmd[9] = LOBYTE(LOWORD(baseAddr));
 				}
 
-				DWORD dwOfs2 = dwRawReadSize * i;
+				UINT uiOfs2 = uiRawReadSize * i;
 				// read the drive cache memory
-				if (!ScsiPassThroughDirect(pExtArg, pDevice, CacheCmd, cdblen, lpBuf + dwOfs2,
-					SCSI_XFER_IN, dwRawReadSize, &byScsiStatus, _T(__FUNCTION__), __LINE__, TRUE)
+				if (!ScsiPassThroughDirect(pExtArg, pDevice, CacheCmd, cdblen, lpBuf + uiOfs2,
+					SCSI_XFER_IN, uiRawReadSize, &byScsiStatus, _T(__FUNCTION__), __LINE__, TRUE)
 					|| byScsiStatus >= SCSISTAT_CHECK_CONDITION) {
 #if 1
 					throw FALSE;
@@ -1008,7 +1000,7 @@ BOOL ReadDVDRaw(
 					continue;
 #endif
 				}
-				if (dwSectorSize == DVD_RAW_SECTOR_SIZE_2304) {
+				if (uiSectorSize == DVD_RAW_SECTOR_SIZE_2304) {
 					/*
 						   0   40   80   c0    100  140  180  1c0    200  240  280  2c0 |  300  340  380  3c0
 						 400  440  480  4c0    500  540  580  5c0    600  640  680  6c0 |  700  740  780  7c0
@@ -1039,14 +1031,14 @@ BOOL ReadDVDRaw(
 							memcpy(workBuf + 0x1880 + n + 0x2400 * j, lpBuf + 0x2000 + 0x40 * m + 0x2400 * j, 0x40);
 						}
 					}
-					memcpy(lpBuf, workBuf, dwSectorSize * transferLen.AsULong);
+					memcpy(lpBuf, workBuf, uiSectorSize * transferLen.AsULong);
 				}
 				for (UINT j = 0; j < transferLen.AsULong; j++) {
-					DWORD dwOfs3 = dwOfs2 + dwOfs[j];
-//					OutputMainChannel(fileMainInfo, lpBuf + dwOfs3, NULL, nLBA, dwSectorSize * transferLen.AsULong);
-					id = lpBuf[dwOfs3];
-					gotSectorNum = MAKEUINT(MAKEWORD(lpBuf[3 + dwOfs3]
-						, lpBuf[2 + dwOfs3]), MAKEWORD(lpBuf[1 + dwOfs3], 0));
+					UINT uiOfs3 = uiOfs2 + uiOfs[j];
+//					OutputMainChannel(fileMainInfo, lpBuf + uiOfs3, NULL, nLBA, uiSectorSize * transferLen.AsULong);
+					id = lpBuf[uiOfs3];
+					gotSectorNum = MAKEUINT(MAKEWORD(lpBuf[3 + uiOfs3]
+						, lpBuf[2 + uiOfs3]), MAKEWORD(lpBuf[1 + uiOfs3], 0));
 
 					if ((id & 0x11) == 1 && (prevId & 0x11) == 0) {
 						OutputString("\nLayer is changed: %02x -> %02x\n", prevId, id);
@@ -1054,18 +1046,18 @@ BOOL ReadDVDRaw(
 					}
 					else if (sectorNum != gotSectorNum - j - i * transferLen.AsULong) {
 						OutputLog(standardError | fileMainError
-							, " Expected sector num: %6lx, Got sector num: %6lx [%u/%lu][%u/%lu] "
-							, sectorNum, gotSectorNum - j - i * transferLen.AsULong, j, transferLen.AsULong, i, memBlkSize);
+							, " Expected sector num: %6x, Got sector num: %6x [%u/%u][%u/%u] "
+							, sectorNum, gotSectorNum - j - i * (UINT)transferLen.AsULong, j, (UINT)transferLen.AsULong, i, memBlkSize);
 						OutputMainErrorLog("\n");
 						bCheckSectorNum = FALSE;
 						break;
 					}
 					prevId = id;
-					PUCHAR src = lpBuf + dwOfs3;
+					PUCHAR src = lpBuf + uiOfs3;
 					LPBYTE main = src + 0xc;
 					INT nRealLBA = nLBA + (INT)(j + i * transferLen.AsULong);
-//					OutputMainChannel(fileMainInfo, src, NULL, nLBA + j, dwSectorSize);
-					OutputDVDHeader(src, dwSectorSize, nRealLBA, bNintendoDisc);
+//					OutputMainChannel(fileMainInfo, src, NULL, nLBA + j, uiSectorSize);
+					OutputDVDHeader(src, uiSectorSize, nRealLBA, bNintendoDisc);
 
 					if (!bNintendoDisc && !bScrambled) {
 						UINT edc = 0;
@@ -1073,8 +1065,8 @@ BOOL ReadDVDRaw(
 						while (uiEdcCalcSize--) {
 							edc = (edc << 8) ^ edcLut[((edc >> 24) ^ (*src++)) & 0xFF];
 						}
-						UINT sectorEdc = MAKEUINT(MAKEWORD(lpBuf[dwOfs3 + uiEdcPos + 3]
-							, lpBuf[dwOfs3 + uiEdcPos + 2]), MAKEWORD(lpBuf[dwOfs3 + uiEdcPos + 1], lpBuf[dwOfs3 + uiEdcPos]));
+						UINT sectorEdc = MAKEUINT(MAKEWORD(lpBuf[uiOfs3 + uiEdcPos + 3]
+							, lpBuf[uiOfs3 + uiEdcPos + 2]), MAKEWORD(lpBuf[uiOfs3 + uiEdcPos + 1], lpBuf[uiOfs3 + uiEdcPos]));
 						if (edc != sectorEdc) {
 							OutputLog(standardError | fileMainError
 								, STR_LBA "EDC does not match. CalcEDC: %08x, SectorEDC: %08x\n", nRealLBA, (UINT)nRealLBA, edc, sectorEdc);
@@ -1096,7 +1088,7 @@ BOOL ReadDVDRaw(
 					OutputLog(standardOut | fileMainError, "LBA %d is retry OK\n", nLBA);
 					uiRetryCnt = 0;
 				}
-				WriteBufWithCalc(pExtArg, lpBuf, dwSectorSize * memBlkSize, transferLen.AsULong, fpRaw, pHash);
+				WriteBufWithCalc(pExtArg, lpBuf, uiSectorSize * memBlkSize, transferLen.AsULong, fpRaw, pHash);
 				sectorNum += transferAndMemSize;
 			}
 			else {
@@ -1105,13 +1097,13 @@ BOOL ReadDVDRaw(
 					if (!bRetry && (IsSupported0xE7Type2_1(pDevice) || IsSupported0xE7Type2_2(pDevice))) {
 						transferLen.AsULong = 1;
 						transferAndMemSize = transferLen.AsULong * memBlkSize;
-						dwReadSize = (DWORD)DISC_MAIN_DATA_SIZE * transferLen.AsULong;
-						dwRawReadSize = (DWORD)dwSectorSize * transferLen.AsULong;
+						uiReadSize = DISC_MAIN_DATA_SIZE * transferLen.AsULong;
+						uiRawReadSize = uiSectorSize * transferLen.AsULong;
 						baseAddr = 0x7FFFF7F0;
 						nLBA = (INT)sectorNum - 0x30000 - 2;
 						uiRetryCnt = 0;
-						CacheCmd[10] = HIBYTE(LOWORD(dwSectorSize * transferLen.AsULong));
-						CacheCmd[11] = LOBYTE(LOWORD(dwSectorSize * transferLen.AsULong));
+						CacheCmd[10] = HIBYTE(LOWORD(uiSectorSize * transferLen.AsULong));
+						CacheCmd[11] = LOBYTE(LOWORD(uiSectorSize * transferLen.AsULong));
 						REVERSE_BYTES(&ReadCdb.TransferLength, &transferLen);
 						bRetry = TRUE;
 						continue;
@@ -1189,11 +1181,11 @@ BOOL ReadDVDRaw(
 						}
 					}
 					FOUR_BYTE tmpLBA;
-					tmpLBA.AsULong = (ULONG)tmp;
+					tmpLBA.AsULong = (UINT)tmp;
 					REVERSE_BYTES(&ReadCdb.LogicalBlock, &tmpLBA);
 					// delete cache memory
 					if (!ScsiPassThroughDirect(pExtArg, pDevice, &ReadCdb, CDB12GENERIC_LENGTH, lpBuf,
-						SCSI_XFER_IN, dwReadSize, &byScsiStatus, _T(__FUNCTION__), __LINE__, TRUE)
+						SCSI_XFER_IN, uiReadSize, &byScsiStatus, _T(__FUNCTION__), __LINE__, TRUE)
 						|| byScsiStatus >= SCSISTAT_CHECK_CONDITION) {
 						throw FALSE;
 					}
@@ -1217,7 +1209,7 @@ BOOL ReadDVDRaw(
 
 	if (bRet) {
 		_tcsncpy(pHash->pHashChunk[pHash->uiIndex].szFnameAndExt, szFnameAndExtRaw, sizeof(szFnameAndExtRaw));
-		pHash->pHashChunk[pHash->uiIndex].ui64FileSize = dwSectorSize * (UINT64)nLast;
+		pHash->pHashChunk[pHash->uiIndex].ui64FileSize = uiSectorSize * (UINT64)nLast;
 
 		if (!bNintendoDisc && !bScrambled) {
 			FcloseAndNull(fpIso);
@@ -1227,24 +1219,24 @@ BOOL ReadDVDRaw(
 
 		if (bScrambled || bNintendoDisc) {
 			INT nType = 0; // Nintendo Disc
-			if (dwSectorSize == DVD_RAW_SECTOR_SIZE_2064 && !bNintendoDisc) {
+			if (uiSectorSize == DVD_RAW_SECTOR_SIZE_2064 && !bNintendoDisc) {
 				nType = 1; // 2064 bytes, scrambled
 			}
-			else if (dwSectorSize == DVD_RAW_SECTOR_SIZE_2236) {
+			else if (uiSectorSize == DVD_RAW_SECTOR_SIZE_2236) {
 				nType = 2; // 2236 bytes, scrambled
 			}
-			else if (dwSectorSize == DVD_RAW_SECTOR_SIZE_2304) {
+			else if (uiSectorSize == DVD_RAW_SECTOR_SIZE_2304) {
 				nType = 3; // 2304 bytes, scrambled
 			}
-			else if (dwSectorSize == DVD_RAW_SECTOR_SIZE_2384) {
+			else if (uiSectorSize == DVD_RAW_SECTOR_SIZE_2384) {
 				nType = 4; // 2384 bytes, scrambled
 			}
-			else if (dwSectorSize == DVD_RAW_SECTOR_SIZE_2816) {
+			else if (uiSectorSize == DVD_RAW_SECTOR_SIZE_2816) {
 				nType = 5; // 2816 bytes, scrambled
 			}
 
-			_TCHAR str[_MAX_PATH * 3 + 4] = {};
-			if (GetUnscCmd(str, pszOutPath, nType)) {
+			_TCHAR str[_MAX_PATH * 4 + 64] = {};
+			if (GetUnscCmd(str, SIZE_OF_ARRAY(str), pszOutPath, nType)) {
 				bRet = _tsystem(str);
 				// unscrambler error code
 				// 0 == no error
@@ -1307,7 +1299,7 @@ BOOL ReadDVDForCMI(
 				(PDVD_COPYRIGHT_MANAGEMENT_DESCRIPTOR)(pBuf + sizeof(DVD_DESCRIPTOR_HEADER)), (INT)LBA.AsULong);
 		}
 		OutputString(
-			"\rWriting CMI log(LBA) %8lu/%8d", LBA.AsULong, pDisc->SCSI.nAllLength - 1);
+			"\rWriting CMI log(LBA) %8u/%8d", (UINT)LBA.AsULong, pDisc->SCSI.nAllLength - 1);
 	}
 	OutputString("\n");
 	return bRet;
@@ -1324,9 +1316,9 @@ BOOL ExecReadingKey(
 	}
 	BOOL bRet = TRUE;
 	try {
-		_TCHAR str[_MAX_PATH + 10] = {};
+		_TCHAR str[_MAX_PATH * 3 + 32] = {};
 		INT ret = 0;
-		if (GetDVDProtectionCmd(pDevice, str, protect, pszPath)) {
+		if (GetDVDProtectionCmd(pDevice, str, SIZE_OF_ARRAY(str), protect, pszPath)) {
 			ret = _tsystem(str);
 			if (ret == 1) {
 				throw FALSE;
@@ -1346,7 +1338,7 @@ BOOL ExecReadingKey(
 }
 
 //#define ControlDataZoneTEST
-BOOL OutputControlDataZone(
+static BOOL OutputControlDataZone(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
 	PDISC pDisc,
@@ -1385,8 +1377,8 @@ BOOL OutputControlDataZone(
 	ZeroMemory(lpBuf, DVD_RAW_SECTOR_SIZE_2064 * 16);
 #endif
 	BOOL bRet = -1;
-	_TCHAR str[_MAX_PATH * 3 + 4] = {};
-	if (GetUnscCmd(str, szOutPath, 1)) {
+	_TCHAR str[_MAX_PATH * 4 + 64] = {};
+	if (GetUnscCmd(str, SIZE_OF_ARRAY(str), szOutPath, 1)) {
 		bRet = _tsystem(str);
 		if (bRet == 0) {
 			fpCdzRaw = CreateOrOpenFile(szOutPath, NULL, NULL, NULL, NULL, _T(".iso"), _T("rb"), 0, 0);
@@ -1400,11 +1392,11 @@ BOOL OutputControlDataZone(
 			}
 			FcloseAndNull(fpCdzRaw);
 
-			DWORD dwSectorLen = 0;
-			OutputDVDStructureFormat(pDisc, DvdPhysicalDescriptor, DISC_MAIN_DATA_SIZE, lpBuf, &dwSectorLen, 0);
-			pDisc->SCSI.nAllLength = (INT)dwSectorLen;
+			UINT uiSectorLen = 0;
+			OutputDVDStructureFormat(pDisc, DvdPhysicalDescriptor, DISC_MAIN_DATA_SIZE, lpBuf, &uiSectorLen, 0);
+			pDisc->SCSI.nAllLength = (INT)uiSectorLen;
 
-			OutputDVDStructureFormat(pDisc, DvdManufacturerDescriptor, DISC_MAIN_DATA_SIZE, lpBuf + DISC_MAIN_DATA_SIZE, &dwSectorLen, 0);
+			OutputDVDStructureFormat(pDisc, DvdManufacturerDescriptor, DISC_MAIN_DATA_SIZE, lpBuf + DISC_MAIN_DATA_SIZE, &uiSectorLen, 0);
 			// 14 * 2048 sectors of the rest are "Content provider information". It's all zero bytes. See Ecma-267 p.37
 		}
 	}
@@ -1442,10 +1434,9 @@ BOOL ReadDiscStructure(
 		|| byScsiStatus >= SCSISTAT_CHECK_CONDITION) {
 		return FALSE;
 	}
-	PDVD_DESCRIPTOR_HEADER pDescHeader = ((PDVD_DESCRIPTOR_HEADER)pBuf);
 	TWO_BYTE descLen;
-	descLen.AsUShort = pDescHeader->Length;
-	REVERSE_SHORT(&descLen);
+	// DVD_DESCRIPTOR_HEADER is 4 bytes, but the first 2 bytes are the length of the descriptor, so we read it as a WORD
+	descLen.AsUShort = MAKEWORD(pBuf[1], pBuf[0]);
 	WORD wDataSize = (WORD)(descLen.AsUShort - sizeof(descLen.AsUShort));
 	WORD wEntrySize = (WORD)(wDataSize / sizeof(DVD_STRUCTURE_LIST_ENTRY));
 
@@ -1491,7 +1482,9 @@ BOOL ReadDiscStructure(
 	for (WORD i = 0; i < wEntrySize; i++) {
 		CalcInit(pExtArg, &pHash->pHashChunk[pHash->uiIndex]);
 
-		PDVD_STRUCTURE_LIST_ENTRY pEntry = ((PDVD_STRUCTURE_LIST_ENTRY)pDescHeader->Data + i);
+		DVD_STRUCTURE_LIST_ENTRY entry = {};
+		memcpy(&entry, pBuf + sizeof(DVD_DESCRIPTOR_HEADER) + sizeof(entry) * i, sizeof(entry));
+		PDVD_STRUCTURE_LIST_ENTRY pEntry = &entry;
 		// FormatLength is obsolete for late drive
 //		WORD wFormatLen = MAKEWORD(pEntry->FormatLength[1], pEntry->FormatLength[0]);
 		TWO_BYTE formatLen;
@@ -1589,7 +1582,7 @@ BOOL ReadDiscStructure(
 			continue;
 		}
 
-		LPBYTE lpFormat = (LPBYTE)calloc(pDevice->dwMaxTransferLength, sizeof(BYTE));
+		LPBYTE lpFormat = (LPBYTE)calloc(pDevice->uiMaxTransferLength, sizeof(BYTE));
 		if (!lpFormat) {
 			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 			return FALSE;
@@ -1650,14 +1643,15 @@ BOOL ReadDiscStructure(
 #endif
 					}
 				}
-				DWORD dwSectorLen = 0;
+				UINT uiSectorLen = 0;
 				OutputDVDStructureFormat(pDisc, pEntry->FormatCode, (WORD)(formatLen.AsUShort - sizeof(DVD_DESCRIPTOR_HEADER))
-					, lpFormat + sizeof(DVD_DESCRIPTOR_HEADER), &dwSectorLen, cdb.LayerNumber);
+					, lpFormat + sizeof(DVD_DESCRIPTOR_HEADER), &uiSectorLen, cdb.LayerNumber);
 
 				if (pEntry->FormatCode == DvdPhysicalDescriptor) {
-					PDVD_FULL_LAYER_DESCRIPTOR dvdpd = (PDVD_FULL_LAYER_DESCRIPTOR)(lpFormat + sizeof(DVD_DESCRIPTOR_HEADER));
+					DVD_LAYER_DESCRIPTOR dvdpd = {};
+					memcpy(&dvdpd, lpFormat + sizeof(DVD_DESCRIPTOR_HEADER), sizeof(dvdpd));
 					// Parallel Track Path and Dual Layer
-					if (dvdpd->commonHeader.TrackPath == 0 && dvdpd->commonHeader.NumberOfLayers == 1) {
+					if (dvdpd.TrackPath == 0 && dvdpd.NumberOfLayers == 1) {
 						cdb.LayerNumber = 1;
 
 						if (!ScsiPassThroughDirect(pExtArg, pDevice, &cdb, CDB12GENERIC_LENGTH,
@@ -1669,17 +1663,17 @@ BOOL ReadDiscStructure(
 							}
 						}
 						else {
-							DWORD dwSectorLen2 = 0;
+							UINT uiSectorLen2 = 0;
 							OutputDVDStructureFormat(pDisc, pEntry->FormatCode, (WORD)(formatLen.AsUShort - sizeof(DVD_DESCRIPTOR_HEADER))
-								, lpFormat + sizeof(DVD_DESCRIPTOR_HEADER), &dwSectorLen2, cdb.LayerNumber);
-							OutputDiscLog("\tLayerAllSector: %7lu (%#lx)\n", dwSectorLen + dwSectorLen2, dwSectorLen + dwSectorLen2);
-							dwSectorLen += dwSectorLen2;
+								, lpFormat + sizeof(DVD_DESCRIPTOR_HEADER), &uiSectorLen2, cdb.LayerNumber);
+							OutputDiscLog("\tLayerAllSector: %7u (%#x)\n", uiSectorLen + uiSectorLen2, uiSectorLen + uiSectorLen2);
+							uiSectorLen += uiSectorLen2;
 						}
 					}
 					if (pDisc->SCSI.wCurrentMedia != ProfileDvdRam &&
 						pDisc->SCSI.wCurrentMedia != ProfileDvdPlusR &&
 						pDisc->SCSI.wCurrentMedia != ProfileHDDVDRam) {
-						pDisc->SCSI.nAllLength = (INT)dwSectorLen;
+						pDisc->SCSI.nAllLength = (INT)uiSectorLen;
 					}
 				}
 				else if (pEntry->FormatCode == DvdManufacturerDescriptor && *pExecType == xbox) {
@@ -1796,7 +1790,7 @@ BOOL ReadDiscStructure(
 }
 
 // http://www.geocities.co.jp/SiliconValley-SanJose/2771/scsiman.txt
-BOOL ReadCapacity(
+static BOOL ReadCapacity(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice
 ) {
@@ -1820,7 +1814,7 @@ BOOL ReadCapacity(
 /*
 AD 00 FF 02 FD FF FE 00 08 00 xx C0		, This is the well known SS extract commands from the xtreme FW.
 */
-BOOL ExtractSecuritySector(
+static BOOL ExtractSecuritySector(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
 	PDISC pDisc,
@@ -1972,7 +1966,7 @@ FF 08 01 10				, 'Get Feature List'
 						  This list would indicate that the drive supports XBOX360 Unlock 1, Lock and Error Skip, as it can be seen 
 						  from the values defined below:
 */
-BOOL GetFeatureListForXBox(
+static BOOL GetFeatureListForXBox(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice
 ) {
@@ -2069,7 +2063,7 @@ FF 08 01 15 xx			, 'Set Error Skip State'
 						  xx=00 - Error skip is disabled
 						  xx=01 - Error skip is enabled
 */
-BOOL SetErrorSkipState(
+static BOOL SetErrorSkipState(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
 	BYTE byState
@@ -2164,64 +2158,64 @@ BOOL ReadXboxDVDBySwap(
 		return FALSE;
 	}
 	
-	DWORD dwDvdAllLen = pDisc->DVD.dwLayer0SectorLength + pDisc->DVD.dwLayer1SectorLength;
+	UINT uiDvdAllLen = pDisc->DVD.uiLayer0SectorLength + pDisc->DVD.uiLayer1SectorLength;
 	if (*pExecType == xboxswap) {
-		if (pDisc->DVD.dwLayer0SectorLength < XBOX_LAYER_BREAK) {
+		if (pDisc->DVD.uiLayer0SectorLength < XBOX_LAYER_BREAK) {
 			OutputErrorString(
 				"Short of length of DVD\n"
-				"\tYour DVD length: %lu\n"
+				"\tYour DVD length: %u\n"
 				"\tXbox LayerBreak: %d\n"
-				, dwDvdAllLen, XBOX_LAYER_BREAK);
+				, uiDvdAllLen, XBOX_LAYER_BREAK);
 			return FALSE;
 		}
-		pDisc->DVD.dwXboxSwapOfs = (pDisc->DVD.dwLayer0SectorLength - XBOX_LAYER_BREAK) * 2;
-		DWORD dwXboxAllLen = XBOX_SIZE + pDisc->DVD.dwXboxSwapOfs;
-		if (dwXboxAllLen > dwDvdAllLen) {
+		pDisc->DVD.uiXboxSwapOfs = (pDisc->DVD.uiLayer0SectorLength - XBOX_LAYER_BREAK) * 2;
+		UINT uiXboxAllLen = XBOX_SIZE + pDisc->DVD.uiXboxSwapOfs;
+		if (uiXboxAllLen > uiDvdAllLen) {
 			OutputErrorString(
 				"Short of length of DVD\n"
-				"\t  Your DVD length: %lu\n"
-				"\tNeeded DVD length: (DVD L0[%lu] - Xbox LayerBreak[%d]) * 2 + Xbox Length[%d] = %lu\n"
-				, dwDvdAllLen, pDisc->DVD.dwLayer0SectorLength, XBOX_LAYER_BREAK, XBOX_SIZE, dwXboxAllLen);
+				"\t  Your DVD length: %u\n"
+				"\tNeeded DVD length: (DVD L0[%u] - Xbox LayerBreak[%d]) * 2 + Xbox Length[%d] = %u\n"
+				, uiDvdAllLen, pDisc->DVD.uiLayer0SectorLength, XBOX_LAYER_BREAK, XBOX_SIZE, uiXboxAllLen);
 			return FALSE;
 		}
 	}
 	else if (*pExecType == xgd2swap) {
-		if (pDisc->DVD.dwLayer0SectorLength < XGD2_LAYER_BREAK) {
+		if (pDisc->DVD.uiLayer0SectorLength < XGD2_LAYER_BREAK) {
 			OutputErrorString(
 				"Short of length of DVD\n"
-				"\tYour DVD length: %lu\n"
+				"\tYour DVD length: %u\n"
 				"\tXGD2 LayerBreak: %d\n"
-				, dwDvdAllLen, XGD2_LAYER_BREAK);
+				, uiDvdAllLen, XGD2_LAYER_BREAK);
 			return FALSE;
 		}
-		pDisc->DVD.dwXboxSwapOfs = (pDisc->DVD.dwLayer0SectorLength - XGD2_LAYER_BREAK) * 2;
-		DWORD dwXboxAllLen = pExtArg->nAllSectors + pDisc->DVD.dwXboxSwapOfs;
-		if (dwXboxAllLen > dwDvdAllLen) {
+		pDisc->DVD.uiXboxSwapOfs = (pDisc->DVD.uiLayer0SectorLength - XGD2_LAYER_BREAK) * 2;
+		UINT uiXboxAllLen = (UINT)pExtArg->nAllSectors + pDisc->DVD.uiXboxSwapOfs;
+		if (uiXboxAllLen > uiDvdAllLen) {
 			OutputErrorString(
 				"Short of length of DVD\n"
-				"\t  Your DVD length: %lu\n"
-				"\tNeeded DVD length: (DVD L0[%lu] - XGD2 LayerBreak[%d]) * 2 + XGD2 Length[%d] = %lu\n"
-				, dwDvdAllLen, pDisc->DVD.dwLayer0SectorLength, XGD2_LAYER_BREAK, pExtArg->nAllSectors, dwXboxAllLen);
+				"\t  Your DVD length: %u\n"
+				"\tNeeded DVD length: (DVD L0[%u] - XGD2 LayerBreak[%d]) * 2 + XGD2 Length[%d] = %u\n"
+				, uiDvdAllLen, pDisc->DVD.uiLayer0SectorLength, XGD2_LAYER_BREAK, pExtArg->nAllSectors, uiXboxAllLen);
 			return FALSE;
 		}
 	}
 	else if (*pExecType == xgd3swap) {
-		if (pDisc->DVD.dwLayer0SectorLength < XGD3_LAYER_BREAK) {
+		if (pDisc->DVD.uiLayer0SectorLength < XGD3_LAYER_BREAK) {
 			OutputErrorString(
 				"Short of length of DVD\n"
-				"\tYour DVD length: %lu\n"
+				"\tYour DVD length: %u\n"
 				"\tXGD3 LayerBreak: %d\n"
-				, dwDvdAllLen, XGD3_LAYER_BREAK);
+				, uiDvdAllLen, XGD3_LAYER_BREAK);
 			return FALSE;
 		}
-		pDisc->DVD.dwXboxSwapOfs = (pDisc->DVD.dwLayer0SectorLength - XGD3_LAYER_BREAK) * 2;
-		DWORD dwXboxAllLen = pExtArg->nAllSectors + pDisc->DVD.dwXboxSwapOfs;
-		if (dwXboxAllLen > dwDvdAllLen) {
+		pDisc->DVD.uiXboxSwapOfs = (pDisc->DVD.uiLayer0SectorLength - XGD3_LAYER_BREAK) * 2;
+		UINT uiXboxAllLen = (UINT)pExtArg->nAllSectors + pDisc->DVD.uiXboxSwapOfs;
+		if (uiXboxAllLen > uiDvdAllLen) {
 			OutputErrorString(
 				"Short of length of DVD\n"
-				"\t  Your DVD length: %lu\n"
-				"\tNeeded DVD length: (DVD L0[%lu] - XGD3 LayerBreak[%d]) * 2 + XGD3 Length[%d] = %lu\n"
-				, dwDvdAllLen, pDisc->DVD.dwLayer0SectorLength, XGD3_LAYER_BREAK, pExtArg->nAllSectors, dwXboxAllLen);
+				"\t  Your DVD length: %u\n"
+				"\tNeeded DVD length: (DVD L0[%u] - XGD3 LayerBreak[%d]) * 2 + XGD3 Length[%d] = %u\n"
+				, uiDvdAllLen, pDisc->DVD.uiLayer0SectorLength, XGD3_LAYER_BREAK, pExtArg->nAllSectors, uiXboxAllLen);
 			return FALSE;
 		}
 	}
@@ -2233,13 +2227,13 @@ BOOL ReadXboxDVDBySwap(
 				pDisc->DVD.securitySectorRange[i][1] = pExtArg->uiSecuritySector[i] + 4095;
 			}
 			else {
-				pDisc->DVD.securitySectorRange[i][0] = pExtArg->uiSecuritySector[i] + pDisc->DVD.dwXboxSwapOfs;
-				pDisc->DVD.securitySectorRange[i][1] = pExtArg->uiSecuritySector[i] + 4095 + pDisc->DVD.dwXboxSwapOfs;
+				pDisc->DVD.securitySectorRange[i][0] = pExtArg->uiSecuritySector[i] + pDisc->DVD.uiXboxSwapOfs;
+				pDisc->DVD.securitySectorRange[i][1] = pExtArg->uiSecuritySector[i] + 4095 + pDisc->DVD.uiXboxSwapOfs;
 			}
 		}
 		else {
-			pDisc->DVD.securitySectorRange[i][0] = pExtArg->uiSecuritySector[i] + pDisc->DVD.dwXboxSwapOfs;
-			pDisc->DVD.securitySectorRange[i][1] = pExtArg->uiSecuritySector[i] + 4095 + pDisc->DVD.dwXboxSwapOfs;
+			pDisc->DVD.securitySectorRange[i][0] = pExtArg->uiSecuritySector[i] + pDisc->DVD.uiXboxSwapOfs;
+			pDisc->DVD.securitySectorRange[i][1] = pExtArg->uiSecuritySector[i] + 4095 + pDisc->DVD.uiXboxSwapOfs;
 		}
 	}
 	if (!ReadDVD(pExecType, pExtArg, pDevice, pDisc, pszFullPath, 0, 0, pHash)) {
@@ -2268,7 +2262,7 @@ BOOL ReadSACD(
 	LPBYTE pBuf = NULL;
 	try {
 		if (NULL == (pBuf = (LPBYTE)calloc(
-			pDevice->dwMaxTransferLength + pDevice->AlignmentMask, sizeof(BYTE)))) {
+			pDevice->uiMaxTransferLength + pDevice->AlignmentMask, sizeof(BYTE)))) {
 			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 			throw FALSE;
 		}
@@ -2282,14 +2276,14 @@ BOOL ReadSACD(
 		CalcInit(pExtArg, &pHash->pHashChunk[pHash->uiIndex]);
 
 		FOUR_BYTE transferLen;
-		transferLen.AsULong = pDevice->dwMaxTransferLength / DISC_MAIN_DATA_SIZE;
+		transferLen.AsULong = pDevice->uiMaxTransferLength / DISC_MAIN_DATA_SIZE;
 		REVERSE_BYTES(&cdb.TransferLength, &transferLen);
 
 		BYTE byScsiStatus = 0;
 		FOUR_BYTE LBA;
-		for (LBA.AsULong = 0; LBA.AsULong < (DWORD)pDisc->SCSI.nAllLength; LBA.AsULong += transferLen.AsULong) {
-			if (transferLen.AsULong > (DWORD)(pDisc->SCSI.nAllLength - LBA.AsULong)) {
-				transferLen.AsULong = (DWORD)(pDisc->SCSI.nAllLength - LBA.AsULong);
+		for (LBA.AsULong = 0; LBA.AsULong < (UINT)pDisc->SCSI.nAllLength; LBA.AsULong += transferLen.AsULong) {
+			if (transferLen.AsULong > (UINT)(pDisc->SCSI.nAllLength) - LBA.AsULong) {
+				transferLen.AsULong = (UINT)(pDisc->SCSI.nAllLength) - LBA.AsULong;
 				REVERSE_BYTES(&cdb.TransferLength, &transferLen);
 			}
 
@@ -2304,7 +2298,7 @@ BOOL ReadSACD(
 
 			_tcsncpy(pHash->pHashChunk[pHash->uiIndex].szFnameAndExt, szFnameAndExt, sizeof(szFnameAndExt));
 			pHash->pHashChunk[pHash->uiIndex].ui64FileSize = DISC_MAIN_DATA_SIZE * (UINT64)pDisc->SCSI.nAllLength;
-			OutputString("\rCreating iso(LBA) %8lu/%8d", LBA.AsULong + transferLen.AsULong, pDisc->SCSI.nAllLength);
+			OutputString("\rCreating iso(LBA) %8u/%8d", (UINT)LBA.AsULong + (UINT)transferLen.AsULong, pDisc->SCSI.nAllLength);
 		}
 		OutputString("\n");
 	}

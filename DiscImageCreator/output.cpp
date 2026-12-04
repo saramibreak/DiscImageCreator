@@ -26,7 +26,7 @@
 #include "set.h"
 #include "_external/CheckSector.h"
 #ifndef _WIN32
-#include "_linux/defineForLinux.h"
+#include "_compat/winCompat.h"
 #endif
 
 #ifdef _DEBUG
@@ -348,7 +348,7 @@ VOID WriteCcdForEntry(
 	}
 }
 
-VOID WriteCcdForTrack(
+static VOID WriteCcdForTrack(
 	PDISC pDisc,
 	BYTE byTrackNum,
 	FILE* fpCcd
@@ -398,7 +398,7 @@ VOID WriteCcdForTrack(
 	}
 }
 
-VOID WriteCcdForTrackIndex(
+static VOID WriteCcdForTrackIndex(
 	BYTE byIndex,
 	INT nLBA,
 	FILE* fpCcd
@@ -408,7 +408,7 @@ VOID WriteCcdForTrackIndex(
 	}
 }
 
-VOID WriteCueForSongWriter(
+static VOID WriteCueForSongWriter(
 	PDISC pDisc,
 	BYTE n,
 	BYTE byIdx,
@@ -432,7 +432,7 @@ VOID WriteCueForSongWriter(
 	}
 }
 
-VOID WriteCueForPerformer(
+static VOID WriteCueForPerformer(
 	PDISC pDisc,
 	BYTE n,
 	BYTE byIdx,
@@ -456,7 +456,7 @@ VOID WriteCueForPerformer(
 	}
 }
 
-VOID WriteCueForTitle(
+static VOID WriteCueForTitle(
 	PDISC pDisc,
 	BYTE n,
 	BYTE byIdx,
@@ -480,7 +480,7 @@ VOID WriteCueForTitle(
 	}
 }
 
-VOID WriteCueForFirst(
+static VOID WriteCueForFirst(
 	PDISC pDisc,
 	BOOL bCanCDText,
 	BYTE n,
@@ -504,7 +504,7 @@ VOID WriteCueForFirst(
 	}
 }
 
-VOID WriteCueForMultiSessionMultiBin(
+static VOID WriteCueForMultiSessionMultiBin(
 	PDISC pDisc,
 	BYTE byTrackNum,
 	FILE* fpCue
@@ -523,7 +523,7 @@ VOID WriteCueForMultiSessionMultiBin(
 	}
 }
 
-VOID WriteCueForMultiSessionWholeBin(
+static VOID WriteCueForMultiSessionWholeBin(
 	PDISC pDisc,
 	BYTE byTrackNum,
 	FILE* fpCue
@@ -540,14 +540,14 @@ VOID WriteCueForMultiSessionWholeBin(
 	}
 }
 
-VOID WriteCueForFileDirective(
+static VOID WriteCueForFileDirective(
 	LPCTSTR pszPath,
 	FILE* fpCue
 ) {
 	_ftprintf(fpCue, _T("FILE \"%s\" BINARY\n"), pszPath);
 }
 
-VOID WriteCueForISRC(
+static VOID WriteCueForISRC(
 	PDISC pDisc,
 	INT nIdx,
 	FILE* fpCue
@@ -565,7 +565,7 @@ VOID WriteCueForISRC(
 	}
 }
 
-VOID WriteCueForUnderFileDirective(
+static VOID WriteCueForUnderFileDirective(
 	PDISC pDisc,
 	BOOL bCanCDText,
 	BYTE byIdx,
@@ -626,7 +626,7 @@ VOID WriteCueForUnderFileDirective(
 	}
 }
 
-VOID WriteCueForIndexDirective(
+static VOID WriteCueForIndexDirective(
 	BYTE byIndex,
 	BYTE byMinute,
 	BYTE bySecond,
@@ -1178,8 +1178,8 @@ BOOL WriteParsingMdsfile(
 					OutputDiscBCADescriptor(&disc, dvd[i].bca, h.lenOfBca, fileMds);
 				}
 				OutputDVDManufacturerDescriptor(&dvd[i].dmi, &disc, fileMds);
-				DWORD dwSectorLength = 0;
-				OutputDVDLayerDescriptor(&disc, &dvd[i].layer, &dwSectorLength, layerNumber, fileMds);
+				UINT uiSectorLength = 0;
+				OutputDVDLayerDescriptor(&disc, &dvd[i].layer, &uiSectorLength, layerNumber, fileMds);
 			}
 		}
 		for (INT i = 0; i < h.sessionNum; i++) {
@@ -1762,19 +1762,7 @@ BOOL CreateBinCueForGD(
 	return bRet;
 }
 
-BOOL IsValidReservedByte(
-	LPBYTE aSrcBuf
-) {
-	BOOL bRet = FALSE;
-	if (aSrcBuf[0x814] == 0x00 && aSrcBuf[0x815] == 0x00 && aSrcBuf[0x816] == 0x00 &&
-		aSrcBuf[0x817] == 0x00 && aSrcBuf[0x818] == 0x00 && aSrcBuf[0x819] == 0x00 &&
-		aSrcBuf[0x81a] == 0x00 && aSrcBuf[0x81b] == 0x00) {
-		bRet = TRUE;
-	}
-	return bRet;
-}
-
-BOOL CheckEcc(
+static BOOL CheckEcc(
 	BYTE byDecMode,
 	LPBYTE aSrcBuf,
 	INT mode,
@@ -1799,7 +1787,7 @@ BOOL CheckEcc(
 			nEccError ^= 1;
 		}
 		else {
-			OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "EccP error. Force descramble\n", nLBA, nLBA, nTrack);
+			OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "EccP error. Force descramble\n", nLBA, (UINT)nLBA, nTrack);
 		}
 	}
 	CalcEccQ(aSrcBuf + 0x0c);
@@ -1808,7 +1796,7 @@ BOOL CheckEcc(
 			nEccError ^= 2;
 		}
 		else {
-			OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "EccQ error. Force descramble\n", nLBA, nLBA, nTrack);
+			OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "EccQ error. Force descramble\n", nLBA, (UINT)nLBA, nTrack);
 		}
 	}
 	if (mode == 2) {
@@ -1819,13 +1807,13 @@ BOOL CheckEcc(
 	}
 	switch (nEccError) {
 	case 1:
-		OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "EccP error. Skip descrambling\n", nLBA, nLBA, nTrack);
+		OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "EccP error. Skip descrambling\n", nLBA, (UINT)nLBA, nTrack);
 		break;
 	case 2:
-		OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "EccQ error. Skip descrambling\n", nLBA, nLBA, nTrack);
+		OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "EccQ error. Skip descrambling\n", nLBA, (UINT)nLBA, nTrack);
 		break;
 	case 3:
-		OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "EccP/Q error. Skip descrambling\n", nLBA, nLBA, nTrack);
+		OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "EccP/Q error. Skip descrambling\n", nLBA, (UINT)nLBA, nTrack);
 		break;
 	default:
 		break;
@@ -1854,25 +1842,25 @@ BOOL IsValidDataSector(
 			}
 		}
 		if (bAllZero) {
-			OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "All zero sector. Skip descrambling\n", nLBA, nLBA, nTrack);
+			OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "All zero sector. Skip descrambling\n", nLBA, (UINT)nLBA, nTrack);
 			return FALSE;
 		}
 	}
 	BOOL bValidSync = TRUE;
 	if (!IsValidMainDataHeader(aSrcBuf)) {
 		if ((byDecMode & DESCRAMBLE_INVALID_SYNC) == 0) {
-			OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "Invalid Sync. Skip descrambling\n", nLBA, nLBA, nTrack);
+			OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "Invalid Sync. Skip descrambling\n", nLBA, (UINT)nLBA, nTrack);
 			OutputMainChannel(fileMainError, aSrcBuf, NULL, nLBA, CD_RAW_SECTOR_SIZE);
 			return FALSE;
 		}
 		if (pDisc && IsDataDisc(pDisc)) {
 			bValidSync = FALSE;
-			OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "Invalid Sync\n", nLBA, nLBA, nTrack);
+			OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "Invalid Sync\n", nLBA, (UINT)nLBA, nTrack);
 		}
 	}
 	INT mode = aSrcBuf[0x0f] & 0x03;
 	if (mode == 0x03) {
-		OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "Invalid Mode. Skip descrambling\n", nLBA, nLBA, nTrack);
+		OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "Invalid Mode. Skip descrambling\n", nLBA, (UINT)nLBA, nTrack);
 		OutputMainChannel(fileMainError, aSrcBuf, NULL, nLBA, CD_RAW_SECTOR_SIZE);
 		return FALSE;
 	}
@@ -1881,7 +1869,7 @@ BOOL IsValidDataSector(
 		UINT edcCalc = 0;
 
 		if (mode == 0x00 && !bValidSync) {
-			OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "Invalid Sync, Skip descrambling\n", nLBA, nLBA, nTrack);
+			OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "Invalid Sync, Skip descrambling\n", nLBA, (UINT)nLBA, nTrack);
 			OutputMainChannel(fileMainError, aSrcBuf, NULL, nLBA, CD_RAW_SECTOR_SIZE);
 			return FALSE;
 		}
@@ -1890,12 +1878,12 @@ BOOL IsValidDataSector(
 			edcCalc = (UINT)CalcEDC(aSrcBuf, 0x810);
 			if (edcSrc != edcCalc) {
 				if ((byDecMode & DESCRAMBLE_INVALID_EDC) == 0) {
-					OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "Mode 1 edc error. Skip descrambling\n", nLBA, nLBA, nTrack);
+					OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "Mode 1 edc error. Skip descrambling\n", nLBA, (UINT)nLBA, nTrack);
 					OutputMainChannel(fileMainError, aSrcBuf, NULL, nLBA, CD_RAW_SECTOR_SIZE);
 					return FALSE;
 				}
 				else {
-					OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "Mode 1 edc error. Force descramble\n", nLBA, nLBA, nTrack);
+					OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "Mode 1 edc error. Force descramble\n", nLBA, (UINT)nLBA, nTrack);
 				}
 			}
 			return CheckEcc(byDecMode, aSrcBuf, mode, nLBA, nTrack);
@@ -1911,12 +1899,12 @@ BOOL IsValidDataSector(
 				UINT edcCalc2 = (UINT)CalcEDC(aSrcBuf + 0x10, 0x91c);
 				if (edcSrc2 != edcCalc2) {
 					if ((byDecMode & DESCRAMBLE_INVALID_EDC) == 0) {
-						OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "Mode 2 form 2 edc error. Skip descrambling\n", nLBA, nLBA, nTrack);
+						OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "Mode 2 form 2 edc error. Skip descrambling\n", nLBA, (UINT)nLBA, nTrack);
 						OutputMainChannel(fileMainError, aSrcBuf, NULL, nLBA, CD_RAW_SECTOR_SIZE);
 						return FALSE;
 					}
 					else {
-						OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "Mode 2 form 2 edc error. Force descramble\n", nLBA, nLBA, nTrack);
+						OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "Mode 2 form 2 edc error. Force descramble\n", nLBA, (UINT)nLBA, nTrack);
 					}
 				}
 			}
@@ -1926,12 +1914,12 @@ BOOL IsValidDataSector(
 				edcCalc = (UINT)CalcEDC(aSrcBuf + 0x10, 0x808);
 				if (edcSrc != edcCalc) {
 					if ((byDecMode & DESCRAMBLE_INVALID_EDC) == 0) {
-						OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "Mode 2 form 1 edc error. Skip descrambling\n", nLBA, nLBA, nTrack);
+						OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "Mode 2 form 1 edc error. Skip descrambling\n", nLBA, (UINT)nLBA, nTrack);
 						OutputMainChannel(fileMainError, aSrcBuf, NULL, nLBA, CD_RAW_SECTOR_SIZE);
 						return FALSE;
 					}
 					else {
-						OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "Mode 2 form 1 edc error. Force descramble\n", nLBA, nLBA, nTrack);
+						OutputLog(standardError | fileMainError, STR_LBA STR_TRACK "Mode 2 form 1 edc error. Force descramble\n", nLBA, (UINT)nLBA, nTrack);
 					}
 				}
 				return CheckEcc(byDecMode, aSrcBuf, mode, nLBA, nTrack);
@@ -1959,7 +1947,7 @@ VOID DescrambleMainChannelAll(
 			OutputDiscLog("\tTrack %2d, %6d - %6d (%#07x - %#07x)\n",
 				k + 1, n1stLBA, nLastLBA, (UINT)n1stLBA, (UINT)nLastLBA);
 			if (pDisc->SCSI.lpSessionNumList[k] >= 2) {
-				nSessionLBA = (SESSION_TO_SESSION_SKIP_LBA * (INT)(pDisc->SCSI.lpSessionNumList[k] - 1));
+				nSessionLBA = (SESSION_TO_SESSION_SKIP_LBA * pDisc->SCSI.lpSessionNumList[k] - 1);
 			}
 			if (pExtArg->byPre) {
 				nLastLBA += 150;
@@ -2020,7 +2008,7 @@ VOID DescrambleMainChannelPartial(
 	OutputString("\n");
 }
 
-BOOL CreateBin(
+static BOOL CreateBin(
 	PDISC pDisc,
 	BYTE byTrackNum,
 	INT nLBA,
@@ -3101,7 +3089,7 @@ VOID OutputMainChannel(
 	LPBYTE lpBuf,
 	LPCTSTR szLabel,
 	INT nLBA,
-	DWORD dwSize
+	size_t stSize
 ) {
 #ifdef _DEBUG
 	UNREFERENCED_PARAMETER(type);
@@ -3112,10 +3100,10 @@ VOID OutputMainChannel(
 	OutputLog(type, OUTPUT_DHYPHEN_PLUS_STR_WITH_LBA_F("Main Channel")
 		"       +0 +1 +2 +3 +4 +5 +6 +7  +8 +9 +A +B +C +D +E +F\n", nLBA, (UINT)nLBA);
 
-	for (DWORD i = 0; i < dwSize; i += 16) {
-		if (16 > dwSize - i) {
-			OutputLog(type, "%04lX : ", i);
-			for (DWORD j = 0; j < dwSize - i; j++) {
+	for (size_t i = 0; i < stSize; i += 16) {
+		if (16 > stSize - i) {
+			OutputLog(type, "%04zX : ", i);
+			for (size_t j = 0; j < stSize - i; j++) {
 				if (j == 8) {
 					OutputLog(type, " ");
 				}
@@ -3124,11 +3112,11 @@ VOID OutputMainChannel(
 		}
 		else {
 			OutputLog(type,
-				"%04lX : %02X %02X %02X %02X %02X %02X %02X %02X  %02X %02X %02X %02X %02X %02X %02X %02X   "
+				"%04zX : %02X %02X %02X %02X %02X %02X %02X %02X  %02X %02X %02X %02X %02X %02X %02X %02X   "
 				, i, lpBuf[i], lpBuf[i + 1], lpBuf[i + 2], lpBuf[i + 3], lpBuf[i + 4], lpBuf[i + 5]
 				, lpBuf[i + 6], lpBuf[i + 7], lpBuf[i + 8], lpBuf[i + 9], lpBuf[i + 10], lpBuf[i + 11]
 				, lpBuf[i + 12], lpBuf[i + 13], lpBuf[i + 14], lpBuf[i + 15]);
-			for (INT j = 0; j < 16; j++) {
+			for (size_t j = 0; j < 16; j++) {
 				INT ch = isprint(lpBuf[i + j]) ? lpBuf[i + j] : '.';
 				OutputLog(type, "%c", ch);
 			}
@@ -3137,7 +3125,7 @@ VOID OutputMainChannel(
 	}
 }
 
-BOOL ConcatenateFile(
+static BOOL ConcatenateFile(
 	FILE* fpIn,
 	FILE* fpImgFull,
 	LPCTSTR func,

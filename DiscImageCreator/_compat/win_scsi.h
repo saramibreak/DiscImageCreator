@@ -1,0 +1,11 @@
+#pragma once
+#define _NTSCSI_USER_MODE_
+#include "reactos/dic_reactos_config.h"
+#include "reactos/winioctl_device.h"
+#include "reactos/ntddstor.h"
+#include "reactos/ntdddisk.h"
+#include "reactos/ntddscsi.h"
+#include "reactos/scsi.h"
+#include "reactos/ntddcdrm.h"
+#include "reactos/ntddmmc.h"
+#include "reactos/ntddcdvd.h"

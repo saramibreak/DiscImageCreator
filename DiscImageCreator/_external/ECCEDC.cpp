@@ -11,7 +11,7 @@ Copyright(C) 2006, C-yan. All rights reserved.
 */
 
 #if defined(__linux__)
-#include "defineForLinux.h"
+#include "_compat/winCompat.h"
 #endif
 
 #include "CheckSector.h"

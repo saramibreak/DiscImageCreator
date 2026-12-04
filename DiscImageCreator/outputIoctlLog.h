@@ -37,9 +37,11 @@ VOID OutputDiskGeometry(
 	DWORD dwGeomNum
 );
 
+#if defined(_WIN32)
 VOID OutputDiskGeometryEx(
 	PDISK_GEOMETRY_EX pGeom
 );
+#endif
 
 VOID OutputRemovableDiskInfo(
 	PGET_MEDIA_TYPES pMedia

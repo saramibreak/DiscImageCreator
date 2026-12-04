@@ -10,9 +10,6 @@
     <Filter Include="header">
       <UniqueIdentifier>{0d6bb675-7fdd-49b9-aecb-61655853ffc3}</UniqueIdentifier>
     </Filter>
-    <Filter Include="_linux">
-      <UniqueIdentifier>{c1b202c3-00ad-4fce-9c16-d81dfb48d9b7}</UniqueIdentifier>
-    </Filter>
     <Filter Include="_external\mbedtls">
       <UniqueIdentifier>{a56d4b2c-fbc8-46d2-a34d-80dbb8b08f8e}</UniqueIdentifier>
     </Filter>
@@ -24,6 +21,15 @@
     </Filter>
     <Filter Include="_external\libarchive">
       <UniqueIdentifier>{974a6ac1-de2b-49b2-aca1-31d57a057bb6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="_compat">
+      <UniqueIdentifier>{c1b202c3-00ad-4fce-9c16-d81dfb48d9b7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="_compat\mingw-w64">
+      <UniqueIdentifier>{288f74c7-fb46-49ba-8b5d-68d8263ccb9f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="_compat\reactos">
+      <UniqueIdentifier>{cd3e322e-9473-45dc-96fa-205bc17511f9}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -98,9 +104,6 @@
     </ClCompile>
     <ClCompile Include="outputScsiCmdLogforDVD.cpp">
       <Filter>source</Filter>
-    </ClCompile>
-    <ClCompile Include="_linux\defineForLinux.cpp">
-      <Filter>_linux</Filter>
     </ClCompile>
     <ClCompile Include="_external\md5c.c">
       <Filter>_external</Filter>
@@ -237,6 +240,9 @@
     <ClCompile Include="_external\libarchive\archive_string_sprintf.c">
       <Filter>_external\libarchive</Filter>
     </ClCompile>
+    <ClCompile Include="_compat\winCompat.cpp">
+      <Filter>_compat</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="calcHash.h">
@@ -319,18 +325,6 @@
     </ClInclude>
     <ClInclude Include="xml.h">
       <Filter>header</Filter>
-    </ClInclude>
-    <ClInclude Include="_linux\defineForLinux.h">
-      <Filter>_linux</Filter>
-    </ClInclude>
-    <ClInclude Include="_linux\ntddcdrm.h">
-      <Filter>_linux</Filter>
-    </ClInclude>
-    <ClInclude Include="_linux\ntddmmc.h">
-      <Filter>_linux</Filter>
-    </ClInclude>
-    <ClInclude Include="_linux\scsi.h">
-      <Filter>_linux</Filter>
     </ClInclude>
     <ClInclude Include="_external\abgx360.h">
       <Filter>_external</Filter>
@@ -487,6 +481,123 @@
     </ClInclude>
     <ClInclude Include="_external\libarchive\config_linux.h">
       <Filter>_external\libarchive</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\native_headers.h">
+      <Filter>_compat</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\win_crt.h">
+      <Filter>_compat</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\win_file.h">
+      <Filter>_compat</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\win_find.h">
+      <Filter>_compat</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\win_ioctl.h">
+      <Filter>_compat</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\win_macros.h">
+      <Filter>_compat</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\win_nls.h">
+      <Filter>_compat</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\win_optical.h">
+      <Filter>_compat</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\win_scsi.h">
+      <Filter>_compat</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\win_setupapi.h">
+      <Filter>_compat</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\win_tchar.h">
+      <Filter>_compat</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\win_types.h">
+      <Filter>_compat</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\winCompat.h">
+      <Filter>_compat</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\mingw-w64\basetsd_types.h">
+      <Filter>_compat\mingw-w64</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\mingw-w64\guiddef_types.h">
+      <Filter>_compat\mingw-w64</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\mingw-w64\handleapi_values.h">
+      <Filter>_compat\mingw-w64</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\mingw-w64\setupapi_cabinet.h">
+      <Filter>_compat\mingw-w64</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\mingw-w64\tchar_ansi_extra.h">
+      <Filter>_compat\mingw-w64</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\mingw-w64\winnls_codes.h">
+      <Filter>_compat\mingw-w64</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\mingw-w64\winnt_ansi_types.h">
+      <Filter>_compat\mingw-w64</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\mingw-w64\winnt_integer.h">
+      <Filter>_compat\mingw-w64</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\mingw-w64\winnt_memory.h">
+      <Filter>_compat\mingw-w64</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\mingw-w64\winnt_names.h">
+      <Filter>_compat\mingw-w64</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\mingw-w64\winnt_pe.h">
+      <Filter>_compat\mingw-w64</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\mingw-w64\winnt_string_types.h">
+      <Filter>_compat\mingw-w64</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\mingw-w64\winver_fixed.h">
+      <Filter>_compat\mingw-w64</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\reactos\dic_reactos_config.h">
+      <Filter>_compat\reactos</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\reactos\minwindef_macros.h">
+      <Filter>_compat\reactos</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\reactos\minwindef_types.h">
+      <Filter>_compat\reactos</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\reactos\ntddcdrm.h">
+      <Filter>_compat\reactos</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\reactos\ntddcdvd.h">
+      <Filter>_compat\reactos</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\reactos\ntdddisk.h">
+      <Filter>_compat\reactos</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\reactos\ntddmmc.h">
+      <Filter>_compat\reactos</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\reactos\ntddscsi.h">
+      <Filter>_compat\reactos</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\reactos\ntddstor.h">
+      <Filter>_compat\reactos</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\reactos\scsi.h">
+      <Filter>_compat\reactos</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\reactos\tchar_ansi.h">
+      <Filter>_compat\reactos</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\reactos\windef_types.h">
+      <Filter>_compat\reactos</Filter>
+    </ClInclude>
+    <ClInclude Include="_compat\reactos\winioctl_device.h">
+      <Filter>_compat\reactos</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

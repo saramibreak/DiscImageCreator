@@ -1,16 +1,16 @@
 TARGET := DiscImageCreator
 ifeq ($(shell uname),Linux)
-  INCFLAGS := -I. -I_external -I_linux
+  INCFLAGS := -I. -I_external -I_compat
   LDLIBS := -lz -lcrypto -lssl
   CRYPTO_BACKEND := _external/ps3auth/crypto_backend_openssl.o
 else ifeq ($(shell uname),Darwin)
-  INCFLAGS := -I. -I_external -I_linux
+  INCFLAGS := -I. -I_external -I_compat
   LDFLAGS := -framework CoreFoundation -framework IOKit
   LDLIBS := -lz
   CRYPTO_BACKEND := _external/ps3auth/crypto_backend_commoncrypto.o
 endif
 CFLAGS := 
-CXXFLAGS := -include _linux/defineForLinux.h -std=c++11
+CXXFLAGS := -include _compat/winCompat.h -std=c++11
 
 ifneq ($(SANITIZER),)
   CFLAGS   += -fsanitize=$(SANITIZER) $(CFLAGS)
@@ -22,9 +22,9 @@ ifeq ($(DEBUG), 1)
   CFLAGS += -O0 -g
   CXXFLAGS += -O0 -g
 else
-  CFLAGS += -O2 -Wall -Wextra -Wno-unknown-pragmas -Wcast-align -Wcast-qual -Wdisabled-optimization -Wdouble-promotion -Wfloat-equal -Wformat=2 -Wformat-signedness -Winit-self -Winline -Winvalid-pch -Wlogical-op -Wmissing-include-dirs -Wmultichar -Woverlength-strings -Wpacked -Wpointer-arith -Wredundant-decls -Wshadow -Wstack-protector -Wstrict-aliasing=2 -Wswitch-default -Wswitch-enum -Wtrampolines -Wvariadic-macros -Wvector-operation-performance -Wwrite-strings -Wunused-macros
+  CFLAGS += -O2 -Wall -Wextra -Wno-unknown-pragmas
   ifeq ($(shell uname),Linux)
-    CXXFLAGS += -O2 -Wall -Wextra -Wno-unknown-pragmas -Wcast-align -Wcast-qual -Wconditionally-supported -Wdisabled-optimization -Wdouble-promotion -Wfloat-equal -Wformat=2 -Wformat-signedness -Winit-self -Winline -Winvalid-pch -Wlogical-op -Wmissing-include-dirs -Wmultichar -Wnoexcept -Woverlength-strings -Wpacked -Wpointer-arith -Wredundant-decls -Wshadow -Wstack-protector -Wstrict-aliasing=2 -Wstrict-null-sentinel -Wswitch-default -Wswitch-enum -Wtrampolines -Wvariadic-macros -Wvector-operation-performance -Wwrite-strings -Wunused-macros
+    CXXFLAGS += -O2 -Wall -Wextra -Wno-unknown-pragmas -Wcast-qual -Wconditionally-supported -Wdisabled-optimization -Wdouble-promotion -Wfloat-equal -Wformat=2 -Wformat-signedness -Winit-self -Winline -Winvalid-pch -Wlogical-op -Wmissing-include-dirs -Wmultichar -Wnoexcept -Woverlength-strings -Wpacked -Wpointer-arith -Wredundant-decls -Wshadow -Wstack-protector -Wstrict-aliasing=2 -Wstrict-null-sentinel -Wswitch-default -Wswitch-enum -Wtrampolines -Wvariadic-macros -Wvector-operation-performance -Wwrite-strings -Wunused-macros -Walloc-zero -Walloca -Warith-conversion -Wcast-align=strict -Wconversion -Wduplicated-branches -Wduplicated-cond -Wenum-conversion -Wmismatched-tags -Wmissing-braces -Wmissing-declarations -Wnull-dereference -Wsign-conversion -Wuseless-cast -Wvla -Wunused-const-variable=2 -Waligned-new=all -Warray-bounds=2 -Wattribute-alias=2 -Wbidi-chars=any,ucn -Wcatch-value=2 -Wformat-overflow=2 -Wformat-truncation=2 -Wimplicit-fallthrough=5 -Wnormalized=nfkc -Woverloaded-virtual=2 -Wplacement-new=2 -Wshift-overflow=2 -Wstrict-overflow=2 -Wstringop-overflow=4 -Wuse-after-free=3 -Wundef -Wsuggest-attribute=format -Wstack-usage=131072 -Wnon-virtual-dtor -Wdeprecated-copy-dtor -Wextra-semi
   else ifeq ($(shell uname),Darwin)
     CXXFLAGS += -O2 -Wall -Wextra -Wno-unknown-pragmas -Wcast-align -Wcast-qual -Wdisabled-optimization -Wdouble-promotion -Wfloat-equal -Wformat=2 -Winit-self -Winline -Winvalid-pch -Wmissing-include-dirs -Wmultichar -Woverlength-strings -Wpacked -Wpointer-arith -Wredundant-decls -Wshadow -Wstack-protector -Wstrict-aliasing=2 -Wswitch-default -Wswitch-enum -Wvariadic-macros -Wwrite-strings -Wunused-macros
   endif
@@ -101,7 +101,7 @@ SOURCES_CXX := \
   _external/reedSolomonGF64.o \
   _external/tinyxml2.o \
   _external/ps3auth/drive_transport_execscsi.o \
-  _linux/defineForLinux.o
+  _compat/winCompat.o
 
 OBJECTS := $(SOURCES_C:.c=.o) $(SOURCES_CXX:.cpp=.o)
 

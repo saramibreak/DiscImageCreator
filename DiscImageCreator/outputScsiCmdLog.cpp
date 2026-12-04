@@ -258,7 +258,7 @@ VOID OutputGetConfigurationFeatureProfileType(
 	}
 }
 
-VOID OutputGetConfigurationFeatureProfileList(
+static VOID OutputGetConfigurationFeatureProfileList(
 	PFEATURE_DATA_PROFILE_LIST pList
 ) {
 	OutputDriveLog("\tFeatureProfileList\n");
@@ -270,7 +270,7 @@ VOID OutputGetConfigurationFeatureProfileList(
 	}
 }
 
-VOID OutputGetConfigurationFeatureCore(
+static VOID OutputGetConfigurationFeatureCore(
 	PFEATURE_DATA_CORE pCore
 ) {
 	OutputDriveLog(
@@ -321,7 +321,7 @@ VOID OutputGetConfigurationFeatureCore(
 		BOOLEAN_TO_STRING_YES_NO(pCore->INQUIRY2));
 }
 
-VOID OutputGetConfigurationFeatureMorphing(
+static VOID OutputGetConfigurationFeatureMorphing(
 	PFEATURE_DATA_MORPHING pMorphing
 ) {
 	OutputDriveLog(
@@ -332,7 +332,7 @@ VOID OutputGetConfigurationFeatureMorphing(
 		BOOLEAN_TO_STRING_YES_NO(pMorphing->OCEvent));
 }
 
-VOID OutputGetConfigurationFeatureRemovableMedium(
+static VOID OutputGetConfigurationFeatureRemovableMedium(
 	PDEVICE pDevice,
 	PFEATURE_DATA_REMOVABLE_MEDIUM pRemovableMedium
 ) {
@@ -371,7 +371,7 @@ VOID OutputGetConfigurationFeatureRemovableMedium(
 	}
 }
 
-VOID OutputGetConfigurationFeatureWriteProtect(
+static VOID OutputGetConfigurationFeatureWriteProtect(
 	PFEATURE_DATA_WRITE_PROTECT pWriteProtect
 ) {
 	OutputDriveLog(
@@ -386,7 +386,7 @@ VOID OutputGetConfigurationFeatureWriteProtect(
 		BOOLEAN_TO_STRING_YES_NO(pWriteProtect->DiscWriteProtectPAC));
 }
 
-VOID OutputGetConfigurationFeatureRandomReadable(
+static VOID OutputGetConfigurationFeatureRandomReadable(
 	PFEATURE_DATA_RANDOM_READABLE pRandomReadable
 ) {
 	OutputDriveLog(
@@ -400,7 +400,7 @@ VOID OutputGetConfigurationFeatureRandomReadable(
 		BOOLEAN_TO_STRING_YES_NO(pRandomReadable->ErrorRecoveryPagePresent));
 }
 
-VOID OutputGetConfigurationFeatureMultiRead(
+static VOID OutputGetConfigurationFeatureMultiRead(
 	PFEATURE_DATA_MULTI_READ pMultiRead
 ) {
 	OutputDriveLog(
@@ -413,7 +413,7 @@ VOID OutputGetConfigurationFeatureMultiRead(
 		pMultiRead->Header.Version);
 }
 
-VOID OutputGetConfigurationFeatureCdRead(
+static VOID OutputGetConfigurationFeatureCdRead(
 	PFEATURE_DATA_CD_READ pCDRead
 ) {
 	OutputDriveLog(
@@ -426,7 +426,7 @@ VOID OutputGetConfigurationFeatureCdRead(
 		BOOLEAN_TO_STRING_YES_NO(pCDRead->DigitalAudioPlay));
 }
 
-VOID OutputGetConfigurationFeatureDvdRead(
+static VOID OutputGetConfigurationFeatureDvdRead(
 	PFEATURE_DATA_DVD_READ pDVDRead
 ) {
 	OutputDriveLog(
@@ -437,7 +437,7 @@ VOID OutputGetConfigurationFeatureDvdRead(
 		BOOLEAN_TO_STRING_YES_NO(pDVDRead->DualDashR));
 }
 
-VOID OutputGetConfigurationFeatureRandomWritable(
+static VOID OutputGetConfigurationFeatureRandomWritable(
 	PFEATURE_DATA_RANDOM_WRITABLE pRandomWritable
 ) {
 	OutputDriveLog(
@@ -454,7 +454,7 @@ VOID OutputGetConfigurationFeatureRandomWritable(
 		BOOLEAN_TO_STRING_YES_NO(pRandomWritable->ErrorRecoveryPagePresent));
 }
 
-VOID OutputGetConfigurationFeatureIncrementalStreamingWritable(
+static VOID OutputGetConfigurationFeatureIncrementalStreamingWritable(
 	PFEATURE_DATA_INCREMENTAL_STREAMING_WRITABLE pIncremental
 ) {
 	OutputDriveLog(
@@ -475,7 +475,7 @@ VOID OutputGetConfigurationFeatureIncrementalStreamingWritable(
 	}
 }
 
-VOID OutputGetConfigurationFeatureSectorErasable(
+static VOID OutputGetConfigurationFeatureSectorErasable(
 	PFEATURE_DATA_SECTOR_ERASABLE pSectorErasable
 ) {
 	OutputDriveLog(
@@ -488,7 +488,7 @@ VOID OutputGetConfigurationFeatureSectorErasable(
 		pSectorErasable->Header.Version);
 }
 
-VOID OutputGetConfigurationFeatureFormattable(
+static VOID OutputGetConfigurationFeatureFormattable(
 	PFEATURE_DATA_FORMATTABLE pFormattable
 ) {
 	OutputDriveLog(
@@ -505,7 +505,7 @@ VOID OutputGetConfigurationFeatureFormattable(
 		BOOLEAN_TO_STRING_YES_NO(pFormattable->RRandomWritable));
 }
 
-VOID OutputGetConfigurationFeatureDefectManagement(
+static VOID OutputGetConfigurationFeatureDefectManagement(
 	PFEATURE_DATA_DEFECT_MANAGEMENT pDefect
 ) {
 	OutputDriveLog(
@@ -514,7 +514,7 @@ VOID OutputGetConfigurationFeatureDefectManagement(
 		BOOLEAN_TO_STRING_YES_NO(pDefect->SupplimentalSpareArea));
 }
 
-VOID OutputGetConfigurationFeatureWriteOnce(
+static VOID OutputGetConfigurationFeatureWriteOnce(
 	PFEATURE_DATA_WRITE_ONCE pWriteOnce
 ) {
 	OutputDriveLog(
@@ -528,7 +528,7 @@ VOID OutputGetConfigurationFeatureWriteOnce(
 		BOOLEAN_TO_STRING_YES_NO(pWriteOnce->ErrorRecoveryPagePresent));
 }
 
-VOID OutputGetConfigurationFeatureRestrictedOverwrite(
+static VOID OutputGetConfigurationFeatureRestrictedOverwrite(
 	PFEATURE_DATA_RESTRICTED_OVERWRITE pRestricted
 ) {
 	OutputDriveLog(
@@ -541,7 +541,7 @@ VOID OutputGetConfigurationFeatureRestrictedOverwrite(
 		pRestricted->Header.Version);
 }
 
-VOID OutputGetConfigurationFeatureCdrwCAVWrite(
+static VOID OutputGetConfigurationFeatureCdrwCAVWrite(
 	PFEATURE_DATA_CDRW_CAV_WRITE pCDRW
 ) {
 	OutputDriveLog(
@@ -554,7 +554,7 @@ VOID OutputGetConfigurationFeatureCdrwCAVWrite(
 		pCDRW->Header.Version);
 }
 
-VOID OutputGetConfigurationFeatureMrw(
+static VOID OutputGetConfigurationFeatureMrw(
 	PFEATURE_DATA_MRW pMrw
 ) {
 	OutputDriveLog(
@@ -567,7 +567,7 @@ VOID OutputGetConfigurationFeatureMrw(
 		BOOLEAN_TO_STRING_YES_NO(pMrw->DvdPlusWrite));
 }
 
-VOID OutputGetConfigurationFeatureEnhancedDefectReporting(
+static VOID OutputGetConfigurationFeatureEnhancedDefectReporting(
 	PFEATURE_ENHANCED_DEFECT_REPORTING pEnhanced
 ) {
 	OutputDriveLog(
@@ -580,7 +580,7 @@ VOID OutputGetConfigurationFeatureEnhancedDefectReporting(
 		MAKEWORD(pEnhanced->NumberOfEntries[1], pEnhanced->NumberOfEntries[0]));
 }
 
-VOID OutputGetConfigurationFeatureDvdPlusRW(
+static VOID OutputGetConfigurationFeatureDvdPlusRW(
 	PFEATURE_DATA_DVD_PLUS_RW pDVDPLUSRW
 ) {
 	OutputDriveLog(
@@ -593,7 +593,7 @@ VOID OutputGetConfigurationFeatureDvdPlusRW(
 		BOOLEAN_TO_STRING_YES_NO(pDVDPLUSRW->QuickStart));
 }
 
-VOID OutputGetConfigurationFeatureDvdPlusR(
+static VOID OutputGetConfigurationFeatureDvdPlusR(
 	PFEATURE_DATA_DVD_PLUS_R pDVDPLUSR
 ) {
 	OutputDriveLog(
@@ -602,7 +602,7 @@ VOID OutputGetConfigurationFeatureDvdPlusR(
 		BOOLEAN_TO_STRING_YES_NO(pDVDPLUSR->Write));
 }
 
-VOID OutputGetConfigurationFeatureRigidRestrictedOverwrite(
+static VOID OutputGetConfigurationFeatureRigidRestrictedOverwrite(
 	PFEATURE_DATA_DVD_RW_RESTRICTED_OVERWRITE pDVDRWRestricted
 ) {
 	OutputDriveLog(
@@ -617,7 +617,7 @@ VOID OutputGetConfigurationFeatureRigidRestrictedOverwrite(
 		BOOLEAN_TO_STRING_YES_NO(pDVDRWRestricted->DefectStatusDataGenerate));
 }
 
-VOID OutputGetConfigurationFeatureCdTrackAtOnce(
+static VOID OutputGetConfigurationFeatureCdTrackAtOnce(
 	PFEATURE_DATA_CD_TRACK_AT_ONCE pCDTrackAtOnce
 ) {
 	OutputDriveLog(
@@ -638,7 +638,7 @@ VOID OutputGetConfigurationFeatureCdTrackAtOnce(
 		MAKEWORD(pCDTrackAtOnce->DataTypeSupported[1], pCDTrackAtOnce->DataTypeSupported[0]));
 }
 
-VOID OutputGetConfigurationFeatureCdMastering(
+static VOID OutputGetConfigurationFeatureCdMastering(
 	PFEATURE_DATA_CD_MASTERING pCDMastering
 ) {
 	OutputDriveLog(
@@ -662,7 +662,7 @@ VOID OutputGetConfigurationFeatureCdMastering(
 			MAKEWORD(pCDMastering->MaximumCueSheetLength[1], pCDMastering->MaximumCueSheetLength[0])));
 }
 
-VOID OutputGetConfigurationFeatureDvdRecordableWrite(
+static VOID OutputGetConfigurationFeatureDvdRecordableWrite(
 	PFEATURE_DATA_DVD_RECORDABLE_WRITE pDVDRecordable
 ) {
 	OutputDriveLog(
@@ -677,7 +677,7 @@ VOID OutputGetConfigurationFeatureDvdRecordableWrite(
 		BOOLEAN_TO_STRING_YES_NO(pDVDRecordable->BufferUnderrunFree));
 }
 
-VOID OutputGetConfigurationFeatureLayerJumpRecording(
+static VOID OutputGetConfigurationFeatureLayerJumpRecording(
 	PFEATURE_DATA_LAYER_JUMP_RECORDING pLayerJumpRec
 ) {
 	OutputDriveLog(
@@ -690,7 +690,7 @@ VOID OutputGetConfigurationFeatureLayerJumpRecording(
 	}
 }
 
-VOID OutputGetConfigurationFeatureCDRWMediaWriteSupport(
+static VOID OutputGetConfigurationFeatureCDRWMediaWriteSupport(
 	PFEATURE_CD_RW_MEDIA_WRITE_SUPPORT pCDRWMediaWrite
 ) {
 	OutputDriveLog(
@@ -713,7 +713,7 @@ VOID OutputGetConfigurationFeatureCDRWMediaWriteSupport(
 		BOOLEAN_TO_STRING_YES_NO(pCDRWMediaWrite->CDRWMediaSubtypeSupport.Subtype7));
 }
 
-VOID OutputGetConfigurationFeatureBDRPseudoOverwrite(
+static VOID OutputGetConfigurationFeatureBDRPseudoOverwrite(
 	PFEATURE_BD_R_PSEUDO_OVERWRITE pBDRPseudoOverwrite
 ) {
 	UNREFERENCED_PARAMETER(pBDRPseudoOverwrite);
@@ -721,7 +721,7 @@ VOID OutputGetConfigurationFeatureBDRPseudoOverwrite(
 		"\tFeatureBDRPseudoOverwrite\n");
 }
 
-VOID OutputGetConfigurationFeatureDvdPlusRWDualLayer(
+static VOID OutputGetConfigurationFeatureDvdPlusRWDualLayer(
 	PFEATURE_DATA_DVD_PLUS_RW_DUAL_LAYER pDVDPlusRWDL
 ) {
 	OutputDriveLog(
@@ -734,7 +734,7 @@ VOID OutputGetConfigurationFeatureDvdPlusRWDualLayer(
 		BOOLEAN_TO_STRING_YES_NO(pDVDPlusRWDL->QuickStart));
 }
 
-VOID OutputGetConfigurationFeatureDvdPlusRDualLayer(
+static VOID OutputGetConfigurationFeatureDvdPlusRDualLayer(
 	PFEATURE_DATA_DVD_PLUS_R_DUAL_LAYER pDVDPlusRDL
 ) {
 	OutputDriveLog(
@@ -743,7 +743,7 @@ VOID OutputGetConfigurationFeatureDvdPlusRDualLayer(
 		BOOLEAN_TO_STRING_YES_NO(pDVDPlusRDL->Write));
 }
 
-VOID OutputGetConfigurationFeatureBDRead(
+static VOID OutputGetConfigurationFeatureBDRead(
 	PFEATURE_BD_READ pBDRead
 ) {
 	OutputDriveLog(
@@ -1134,7 +1134,7 @@ VOID OutputGetConfigurationFeatureBDRead(
 		, BOOLEAN_TO_STRING_YES_NO(pBDRead->Class3BitmapBDROMReadSupport.Version7));
 }
 
-VOID OutputGetConfigurationFeatureBDWrite(
+static VOID OutputGetConfigurationFeatureBDWrite(
 	PFEATURE_BD_WRITE pBDWrite
 ) {
 	OutputDriveLog(
@@ -1399,7 +1399,7 @@ VOID OutputGetConfigurationFeatureBDWrite(
 		, BOOLEAN_TO_STRING_YES_NO(pBDWrite->Class3BitmapBDRWriteSupport.Version7));
 }
 
-VOID OutputGetConfigurationFeatureTSR(
+static VOID OutputGetConfigurationFeatureTSR(
 	PFEATURE_TSR pTsr
 ) {
 	UNREFERENCED_PARAMETER(pTsr);
@@ -1407,7 +1407,7 @@ VOID OutputGetConfigurationFeatureTSR(
 		"\tFeatureTSR\n");
 }
 
-VOID OutputGetConfigurationFeatureHDDVDRead(
+static VOID OutputGetConfigurationFeatureHDDVDRead(
 	PFEATURE_DATA_HDDVD_READ pHdRead
 ) {
 	OutputDriveLog(
@@ -1418,7 +1418,7 @@ VOID OutputGetConfigurationFeatureHDDVDRead(
 		, BOOLEAN_TO_STRING_YES_NO(pHdRead->Rewritable));
 }
 
-VOID OutputGetConfigurationFeatureHDDVDWrite(
+static VOID OutputGetConfigurationFeatureHDDVDWrite(
 	PFEATURE_DATA_HDDVD_WRITE pHdWrite
 ) {
 	OutputDriveLog(
@@ -1429,7 +1429,7 @@ VOID OutputGetConfigurationFeatureHDDVDWrite(
 		, BOOLEAN_TO_STRING_YES_NO(pHdWrite->Rewritable));
 }
 
-VOID OutputGetConfigurationFeatureHybridDisc(
+static VOID OutputGetConfigurationFeatureHybridDisc(
 	PFEATURE_HYBRID_DISC pHybridDisc
 ) {
 	OutputDriveLog(
@@ -1438,7 +1438,7 @@ VOID OutputGetConfigurationFeatureHybridDisc(
 		BOOLEAN_TO_STRING_YES_NO(pHybridDisc->ResetImmunity));
 }
 
-VOID OutputGetConfigurationFeaturePowerManagement(
+static VOID OutputGetConfigurationFeaturePowerManagement(
 	PFEATURE_DATA_POWER_MANAGEMENT pPower
 ) {
 	OutputDriveLog(
@@ -1451,7 +1451,7 @@ VOID OutputGetConfigurationFeaturePowerManagement(
 		pPower->Header.Version);
 }
 
-VOID OutputGetConfigurationFeatureSMART(
+static VOID OutputGetConfigurationFeatureSMART(
 	PFEATURE_DATA_SMART pSmart
 ) {
 	OutputDriveLog(
@@ -1460,7 +1460,7 @@ VOID OutputGetConfigurationFeatureSMART(
 		BOOLEAN_TO_STRING_YES_NO(pSmart->FaultFailureReportingPagePresent));
 }
 
-VOID OutputGetConfigurationFeatureEmbeddedChanger(
+static VOID OutputGetConfigurationFeatureEmbeddedChanger(
 	PFEATURE_DATA_EMBEDDED_CHANGER pEmbedded
 ) {
 	OutputDriveLog(
@@ -1473,7 +1473,7 @@ VOID OutputGetConfigurationFeatureEmbeddedChanger(
 		pEmbedded->HighestSlotNumber);
 }
 
-VOID OutputGetConfigurationFeatureCDAudioAnalogPlay(
+static VOID OutputGetConfigurationFeatureCDAudioAnalogPlay(
 	PFEATURE_DATA_CD_AUDIO_ANALOG_PLAY pCDAudio
 ) {
 	OutputDriveLog(
@@ -1488,7 +1488,7 @@ VOID OutputGetConfigurationFeatureCDAudioAnalogPlay(
 		MAKEWORD(pCDAudio->NumerOfVolumeLevels[1], pCDAudio->NumerOfVolumeLevels[0]));
 }
 
-VOID OutputGetConfigurationFeatureMicrocodeUpgrade(
+static VOID OutputGetConfigurationFeatureMicrocodeUpgrade(
 	PFEATURE_DATA_MICROCODE_UPDATE pMicrocode
 ) {
 	OutputDriveLog(
@@ -1497,7 +1497,7 @@ VOID OutputGetConfigurationFeatureMicrocodeUpgrade(
 		BOOLEAN_TO_STRING_YES_NO(pMicrocode->M5));
 }
 
-VOID OutputGetConfigurationFeatureTimeout(
+static VOID OutputGetConfigurationFeatureTimeout(
 	PFEATURE_DATA_TIMEOUT pTimeOut
 ) {
 	OutputDriveLog(
@@ -1508,7 +1508,7 @@ VOID OutputGetConfigurationFeatureTimeout(
 		MAKEWORD(pTimeOut->UnitLength[1], pTimeOut->UnitLength[0]));
 }
 
-VOID OutputGetConfigurationFeatureDvdCSS(
+static VOID OutputGetConfigurationFeatureDvdCSS(
 	PFEATURE_DATA_DVD_CSS pDVDCss
 ) {
 	OutputDriveLog(
@@ -1517,7 +1517,7 @@ VOID OutputGetConfigurationFeatureDvdCSS(
 		pDVDCss->CssVersion);
 }
 
-VOID OutputGetConfigurationFeatureRealTimeStreaming(
+static VOID OutputGetConfigurationFeatureRealTimeStreaming(
 	PFEATURE_DATA_REAL_TIME_STREAMING pRealTimeStreaming
 ) {
 	OutputDriveLog(
@@ -1534,7 +1534,7 @@ VOID OutputGetConfigurationFeatureRealTimeStreaming(
 		BOOLEAN_TO_STRING_YES_NO(pRealTimeStreaming->ReadBufferCapacityBlock));
 }
 
-VOID OutputGetConfigurationFeatureLogicalUnitSerialNumber(
+static VOID OutputGetConfigurationFeatureLogicalUnitSerialNumber(
 	PFEATURE_DATA_LOGICAL_UNIT_SERIAL_NUMBER pLogical
 ) {
 	OutputDriveLog(
@@ -1546,7 +1546,7 @@ VOID OutputGetConfigurationFeatureLogicalUnitSerialNumber(
 	OutputDriveLog("\n");
 }
 
-VOID OutputGetConfigurationFeatureMediaSerialNumber(
+static VOID OutputGetConfigurationFeatureMediaSerialNumber(
 	PFEATURE_MEDIA_SERIAL_NUMBER pMediaSerialNumber
 ) {
 	OutputDriveLog(
@@ -1559,7 +1559,7 @@ VOID OutputGetConfigurationFeatureMediaSerialNumber(
 		pMediaSerialNumber->Header.Version);
 }
 
-VOID OutputGetConfigurationFeatureDiscControlBlocks(
+static VOID OutputGetConfigurationFeatureDiscControlBlocks(
 	PFEATURE_DATA_DISC_CONTROL_BLOCKS pDiscCtrlBlk
 ) {
 	OutputDriveLog("\tFeatureDiscControlBlocks\n");
@@ -1572,7 +1572,7 @@ VOID OutputGetConfigurationFeatureDiscControlBlocks(
 	}
 }
 
-VOID OutputGetConfigurationFeatureDvdCPRM(
+static VOID OutputGetConfigurationFeatureDvdCPRM(
 	PFEATURE_DATA_DVD_CPRM pDVDCprm
 ) {
 	OutputDriveLog(
@@ -1581,7 +1581,7 @@ VOID OutputGetConfigurationFeatureDvdCPRM(
 		pDVDCprm->CPRMVersion);
 }
 
-VOID OutputGetConfigurationFeatureFirmwareDate(
+static VOID OutputGetConfigurationFeatureFirmwareDate(
 	PFEATURE_DATA_FIRMWARE_DATE pFirmwareDate
 ) {
 	OutputDriveLog(
@@ -1590,7 +1590,7 @@ VOID OutputGetConfigurationFeatureFirmwareDate(
 		, pFirmwareDate->Hour, pFirmwareDate->Minute, pFirmwareDate->Seconds);
 }
 
-VOID OutputGetConfigurationFeatureAACS(
+static VOID OutputGetConfigurationFeatureAACS(
 	PFEATURE_DATA_AACS pAACS
 ) {
 	OutputDriveLog(
@@ -1605,7 +1605,7 @@ VOID OutputGetConfigurationFeatureAACS(
 		pAACS->AACSVersion);
 }
 
-VOID OutputGetConfigurationFeatureVCPS(
+static VOID OutputGetConfigurationFeatureVCPS(
 	PFEATURE_VCPS pVcps
 ) {
 	OutputDriveLog(
@@ -1618,7 +1618,7 @@ VOID OutputGetConfigurationFeatureVCPS(
 		pVcps->Header.Version);
 }
 
-VOID OutputGetConfigurationFeatureReserved(
+static VOID OutputGetConfigurationFeatureReserved(
 	PFEATURE_DATA_RESERVED pReserved
 ) {
 	OutputDriveLog(
@@ -1630,7 +1630,7 @@ VOID OutputGetConfigurationFeatureReserved(
 	OutputDriveLog("\n");
 }
 
-VOID OutputGetConfigurationFeatureVendorSpecific(
+static VOID OutputGetConfigurationFeatureVendorSpecific(
 	PFEATURE_DATA_VENDOR_SPECIFIC pVendorSpecific
 ) {
 	OutputDriveLog(
@@ -2190,7 +2190,7 @@ VOID OutputCDAtip(
 		);
 		if (pAtip->IsCdrw) {
 			OutputDiscLog(
-				"\t\t        => Lowest %se2T%sf Write-strategy Test Speed: %d "
+				"\t\t        => Lowest %" CHARWIDTH "se2T%" CHARWIDTH "sf Write-strategy Test Speed: %d "
 				, lcb, rcb, pAtip->A2Values[0] >> 4 & 0x07
 			);
 			switch (pAtip->A2Values[0] >> 4 & 0x07) {
@@ -2206,7 +2206,7 @@ VOID OutputCDAtip(
 			}
 
 			OutputDiscLog(
-				"\t\t        => Highest %se2T%sf Write-strategy Test Speed: %d "
+				"\t\t        => Highest %" CHARWIDTH "se2T%" CHARWIDTH "sf Write-strategy Test Speed: %d "
 				, lcb, rcb, pAtip->A2Values[0] & 0x0f
 			);
 			switch (pAtip->A2Values[0] & 0x0f) {
@@ -2225,7 +2225,7 @@ VOID OutputCDAtip(
 			}
 
 			OutputDiscLog(
-				"\t\t        => Optimum write power indication at 16x and %se2T%sf Write-strategy: %d "
+				"\t\t        => Optimum write power indication at 16x and %" CHARWIDTH "se2T%" CHARWIDTH "sf Write-strategy: %d "
 				, lcb, rcb, pAtip->A2Values[1] >> 4 & 0x07
 			);
 			switch (pAtip->A2Values[1] >> 4 & 0x07) {
@@ -2259,7 +2259,7 @@ VOID OutputCDAtip(
 			}
 
 			OutputDiscLog(
-				"\t\t        => Optimum write power indication at HTS and %se2T%sf Write-strategy: %d "
+				"\t\t        => Optimum write power indication at HTS and %" CHARWIDTH "se2T%" CHARWIDTH "sf Write-strategy: %d "
 				, lcb, rcb, pAtip->A2Values[1] >> 1 & 0x07
 			);
 			switch (pAtip->A2Values[1] >> 1 & 0x07) {
@@ -2293,7 +2293,7 @@ VOID OutputCDAtip(
 			}
 
 			OutputDiscLog(
-				"\t\t        => Optimum erase power indication at 16x and %se2T%sf Write-strategy: %d "
+				"\t\t        => Optimum erase power indication at 16x and %" CHARWIDTH "se2T%" CHARWIDTH "sf Write-strategy: %d "
 				, lcb, rcb, pAtip->A2Values[2] >> 4 & 0x07
 			);
 			switch (pAtip->A2Values[2] >> 4 & 0x07) {
@@ -2327,7 +2327,7 @@ VOID OutputCDAtip(
 			}
 
 			OutputDiscLog(
-				"\t\t        => Optimum erase power indication at HTS and %se2T%sf Write-strategy: %d "
+				"\t\t        => Optimum erase power indication at HTS and %" CHARWIDTH "se2T%" CHARWIDTH "sf Write-strategy: %d "
 				, lcb, rcb, pAtip->A2Values[2] >> 1 & 0x07
 			);
 			switch (pAtip->A2Values[2] >> 1 & 0x07) {
@@ -2699,7 +2699,7 @@ VOID OutputModeParmeterHeader10(
 		pHeader->BlockDescriptorLength[0]));
 }
 
-VOID OutputCDVDCapabilitiesPage(
+static VOID OutputCDVDCapabilitiesPage(
 	PCDVD_CAPABILITIES_PAGE cdvd,
 	UINT perKb
 ) {
@@ -2837,7 +2837,7 @@ VOID OutputCDVDCapabilitiesPage(
 		, MAKEWORD(cdvd->CopyManagementRevision[1], cdvd->CopyManagementRevision[0]));
 }
 
-VOID OutputPageCDvdInactivity(
+static VOID OutputPageCDvdInactivity(
 	LPBYTE modesense,
 	size_t pcOfs
 ) {
@@ -2861,7 +2861,7 @@ VOID OutputPageCDvdInactivity(
 	);
 }
 
-VOID OutputPagePowerCondition(
+static VOID OutputPagePowerCondition(
 	LPBYTE modesense,
 	size_t pcOfs
 ) {
@@ -2887,7 +2887,7 @@ VOID OutputPagePowerCondition(
 	);
 }
 
-VOID OutputPageCDvdFeatureSet(
+static VOID OutputPageCDvdFeatureSet(
 	LPBYTE modesense,
 	size_t pcOfs
 ) {
@@ -2923,7 +2923,7 @@ VOID OutputPageCDvdFeatureSet(
 	);
 }
 
-VOID OutputPageCdAudioControl(
+static VOID OutputPageCdAudioControl(
 	LPBYTE modesense,
 	size_t pcOfs
 ) {
@@ -2959,7 +2959,7 @@ VOID OutputPageCdAudioControl(
 	);
 }
 
-VOID OutputPageCdDeviceParameters(
+static VOID OutputPageCdDeviceParameters(
 	LPBYTE modesense,
 	size_t pcOfs
 ) {
@@ -2981,7 +2981,7 @@ VOID OutputPageCdDeviceParameters(
 	);
 }
 
-VOID OutputPageWriteCaching(
+static VOID OutputPageWriteCaching(
 	LPBYTE modesense,
 	size_t pcOfs
 ) {
@@ -3015,7 +3015,7 @@ VOID OutputPageWriteCaching(
 	);
 }
 
-VOID OutputPageWriteParameters(
+static VOID OutputPageWriteParameters(
 	LPBYTE modesense,
 	size_t pcOfs
 ) {
@@ -3067,7 +3067,7 @@ VOID OutputPageWriteParameters(
 	);
 }
 
-VOID OutputPageRigidGeometry(
+static VOID OutputPageRigidGeometry(
 	LPBYTE modesense,
 	size_t pcOfs
 ) {
@@ -3105,7 +3105,7 @@ VOID OutputPageRigidGeometry(
 	);
 }
 
-VOID OutputPageMrw(
+static VOID OutputPageMrw(
 	LPBYTE modesense,
 	size_t pcOfs
 ) {
@@ -3123,7 +3123,7 @@ VOID OutputPageMrw(
 	);
 }
 
-VOID OutputPageDisconnect(
+static VOID OutputPageDisconnect(
 	LPBYTE modesense,
 	size_t pcOfs
 ) {
@@ -3153,7 +3153,7 @@ VOID OutputPageDisconnect(
 	);
 }
 
-VOID OutputPageErrorRecovery(
+static VOID OutputPageErrorRecovery(
 	LPBYTE modesense,
 	size_t pcOfs
 ) {
@@ -3187,7 +3187,7 @@ VOID OutputPageErrorRecovery(
 	);
 }
 
-VOID OutputPageUnknown(
+static VOID OutputPageUnknown(
 	LPBYTE modesense,
 	size_t pcOfs,
 	LPCTSTR str
@@ -3218,9 +3218,9 @@ VOID OutputModeSense(
 ) {
 	WORD size = MAKEWORD(modesense[1], modesense[0]);
 	BYTE pagecode = modesense[sizeof(MODE_PARAMETER_HEADER10)];
-	INT pcLen = modesense[sizeof(MODE_PARAMETER_HEADER10) + 1];
+	size_t pcLen = modesense[sizeof(MODE_PARAMETER_HEADER10) + 1];
 	size_t pcOfs = sizeof(MODE_PARAMETER_HEADER10);
-	INT ofs1 = 2;
+	size_t ofs1 = 2;
 	size_t bufOfs = sizeof(MODE_PARAMETER_HEADER10) + pcLen + ofs1;
 
 	if (*pExecType != drivespeed) {
@@ -3313,9 +3313,6 @@ VOID OutputModeSense(
 		else if (pagecode == MODE_PAGE_CDVD_INACTIVITY) {
 			OutputPageCDvdInactivity(modesense, pcOfs);
 		}
-		else if (pagecode == MODE_PAGE_ELEMENT_ADDRESS) {
-			OutputPageUnknown(modesense, pcOfs, _T("ELEMENT_ADDRESS"));
-		}
 		else if (pagecode == MODE_PAGE_TRANSPORT_GEOMETRY) {
 			OutputPageUnknown(modesense, pcOfs, _T("TRANSPORT_GEOMETRY"));
 		}
@@ -3366,7 +3363,7 @@ VOID OutputReadBufferCapacity(
 			MAKEWORD(pReadBufCapaData->AvailableBufferSize[1], pReadBufCapaData->AvailableBufferSize[0])) / 1024);
 }
 
-VOID OutputEepromUnknownByte(
+static VOID OutputEepromUnknownByte(
 	LPBYTE pBuf,
 	UINT startIdx,
 	UINT endIdx
@@ -3380,7 +3377,7 @@ VOID OutputEepromUnknownByte(
 	}
 }
 
-VOID OutputEepromOverPX712(
+static VOID OutputEepromOverPX712(
 	PDEVICE pDevice,
 	LPBYTE pBuf
 ) {

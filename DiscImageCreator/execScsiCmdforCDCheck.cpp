@@ -36,7 +36,7 @@
 #define min(a,b)            (((a) < (b)) ? (a) : (b))
 #endif
 
-BOOL ReadCDForSubChannelOffset(
+static BOOL ReadCDForSubChannelOffset(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
 	PDISC pDisc,
@@ -107,12 +107,13 @@ BOOL ReadCDForSubChannelOffset(
 	return bRet;
 }
 
-BOOL CheckFrameOfVideoNowColorOrXp(
+static BOOL CheckFrameOfVideoNowColorOrXp(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
 	LPBYTE lpCmd,
 	INT tmpLBA,
 	LPBYTE aVideoNowBytes,
+	size_t aVideoNowBytesSize,
 	UINT uiBufSize,
 	LPINT nSector,
 	INT nRoopCnt,
@@ -140,12 +141,12 @@ BOOL CheckFrameOfVideoNowColorOrXp(
 	INT n1stHeaderOfs = 0;
 	INT n2ndHeaderOfs = 0;
 	for (INT m = 0; m < CD_RAW_SECTOR_SIZE * nRoopCnt; m++) {
-		for (size_t d = 0; d < sizeof(aVideoNowBytes); d++) {
+		for (INT d = 0; d < (INT)aVideoNowBytesSize; d++) {
 			if (lpBuf3[m + d] != aVideoNowBytes[d]) {
 				bRet = FALSE;
 				break;
 			}
-			if (d == sizeof(aVideoNowBytes) - 1) {
+			if (d == (INT)aVideoNowBytesSize - 1) {
 				if (n1stHeaderOfs == 0) {
 					n1stHeaderOfs = m;
 					OutputLog(standardOut | fileDisc, "1stHeader (81,e3,e3,c7,c7,81,81,e3...) Ofs: %d (0x%x)\n"
@@ -176,7 +177,7 @@ BOOL CheckFrameOfVideoNowColorOrXp(
 	return bRet;
 }
 
-BOOL ExecSearchingOffset(
+static BOOL ExecSearchingOffset(
 	PEXEC_TYPE pExecType,
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
@@ -194,18 +195,18 @@ BOOL ExecSearchingOffset(
 	if (!bRet) {
 		if (*pExecType == gd) {
 			OutputErrorString(
-				"This drive (%.16s %.4s %.20s) couldn't read data sectors at scrambled state [OpCode: %#02x, C2flag: %d, SubCode: %x]\n"
+				"This drive (%.16" CHARWIDTH "s %.4" CHARWIDTH "s %.20" CHARWIDTH "s) couldn't read data sectors at scrambled state [OpCode: %#02x, C2flag: %d, SubCode: %x]\n"
 				, pDevice->szProductId, pDevice->szProductRevisionLevel, pDevice->szVendorSpecific, lpCmd[0], (lpCmd[9] & 0x6) >> 1, lpCmd[10]);
 		}
 		else {
 			if ((pExtArg->byD8 || pDevice->byPlxtrDrive) && !pExtArg->byBe) {
 				OutputLog(standardError | fileDrive,
-					"This drive (%.16s %.4s %.20s) doesn't support [OpCode: %#02x, SubCode: %x]\n"
+					"This drive (%.16" CHARWIDTH "s %.4" CHARWIDTH "s %.20" CHARWIDTH "s) doesn't support [OpCode: %#02x, SubCode: %x]\n"
 					, pDevice->szProductId, pDevice->szProductRevisionLevel, pDevice->szVendorSpecific, lpCmd[0], lpCmd[10]);
 			}
 			else {
 				OutputErrorString(
-					"This drive (%.16s %.4s %.20s) can't read data sectors at scrambled state [OpCode: %#02x, C2flag: %d, SubCode: %x]\n"
+					"This drive (%.16" CHARWIDTH "s %.4" CHARWIDTH "s %.20" CHARWIDTH "s) can't read data sectors at scrambled state [OpCode: %#02x, C2flag: %d, SubCode: %x]\n"
 					, pDevice->szProductId, pDevice->szProductRevisionLevel, pDevice->szVendorSpecific, lpCmd[0], (lpCmd[9] & 0x6) >> 1, lpCmd[10]);
 			}
 		}
@@ -214,13 +215,13 @@ BOOL ExecSearchingOffset(
 	else {
 		if ((pExtArg->byD8 || pDevice->byPlxtrDrive) && !pExtArg->byBe) {
 			OutputLog(standardOut | fileDrive,
-				"This drive (%.16s %.4s %.20s) supports [OpCode: %#02x, SubCode: %x]\n"
+				"This drive (%.16" CHARWIDTH "s %.4" CHARWIDTH "s %.20" CHARWIDTH "s) supports [OpCode: %#02x, SubCode: %x]\n"
 				, pDevice->szProductId, pDevice->szProductRevisionLevel, pDevice->szVendorSpecific, lpCmd[0], lpCmd[10]);
 		}
 		else {
 			if (*pExecType != data) {
 				OutputLog(standardOut | fileDrive,
-					"This drive (%.16s %.4s %.20s) can read data sectors at scrambled state [OpCode: %#02x, C2flag: %d, SubCode: %x]\n"
+					"This drive (%.16" CHARWIDTH "s %.4" CHARWIDTH "s %.20" CHARWIDTH "s) can read data sectors at scrambled state [OpCode: %#02x, C2flag: %d, SubCode: %x]\n"
 					, pDevice->szProductId, pDevice->szProductRevisionLevel, pDevice->szVendorSpecific, lpCmd[0], (lpCmd[9] & 0x6) >> 1, lpCmd[10]);
 			}
 		}
@@ -293,7 +294,7 @@ BOOL ExecSearchingOffset(
 					}
 					OutputLog(standardOut | fileDisc,
 						"There isn't data sector in pregap sector of track 1. Change the TRACK_TYPE to audioOnly\n");
-					pDisc->SCSI.trkType = (TRACK_TYPE)(TRACK_TYPE::audioTrack);
+					pDisc->SCSI.trkType = TRACK_TYPE::audioTrack;
 					break;
 				}
 				else {
@@ -386,42 +387,42 @@ BOOL ExecSearchingOffset(
 
 			for (INT i = 0; i < CD_RAW_SECTOR_SIZE * 15; i++) {
 				if (pExtArg->byVideoNowColor) {
-					for (size_t c = 0; c < sizeof(aVideoNowBytesColor); c++) {
+					for (INT c = 0; c < (INT)sizeof(aVideoNowBytesColor); c++) {
 						if (lpBuf2[i + c] != aVideoNowBytesColor[c]) {
 							bRet = FALSE;
 							break;
 						}
-						if (c == sizeof(aVideoNowBytesColor) - 1) {
+						if (c == (INT)sizeof(aVideoNowBytesColor) - 1) {
 							OutputLog(standardOut | fileDisc, "Detected VideoNow Color or Jr.\n");
 							// Color or Jr. disc have 19600 bytes per frame, but last of the 1st track have incomplete frame (18032 bytes)
 							// If it's not 18032, it needs to insert empty bytes at the head of the 1st frame
 							bRet = CheckFrameOfVideoNowColorOrXp(pExtArg, pDevice
-								, lpCmd, 883, aVideoNowBytesColor, uiBufSize, &nSector, 9, 400, 18032);
+								, lpCmd, 883, aVideoNowBytesColor, sizeof(aVideoNowBytesColor), uiBufSize, &nSector, 9, 400, 18032);
 						}
 					}
 				}
 				else if (pExtArg->byVideoNowXp) {
-					for (size_t c = 0; c < sizeof(aVideoNowBytesXp); c++) {
+					for (INT c = 0; c < (INT)sizeof(aVideoNowBytesXp); c++) {
 						if (lpBuf2[i + c] != aVideoNowBytesXp[c]) {
 							bRet = FALSE;
 							break;
 						}
-						if (c == sizeof(aVideoNowBytesXp) - 1) {
+						if (c == (INT)sizeof(aVideoNowBytesXp) - 1) {
 							// Xp disc have 19760 bytes per frame, but last of the 1st track have incomplete frame (20832 bytes)
 							// If it's not 20832, it needs to insert empty bytes at the head of the 1st frame
 							OutputLog(standardOut | fileDisc, "Detected VideoNow XP\n");
 							bRet = CheckFrameOfVideoNowColorOrXp(pExtArg, pDevice
-								, lpCmd, 882, aVideoNowBytesXp, uiBufSize, &nSector, 10, 560, 20832);
+								, lpCmd, 882, aVideoNowBytesXp, sizeof(aVideoNowBytesXp), uiBufSize, &nSector, 10, 560, 20832);
 						}
 					}
 				}
 				else if (pExtArg->byVideoNow) {
-					for (size_t c = 0; c < sizeof(aVideoNowBytesOrg); c++) {
+					for (INT c = 0; c < (INT)sizeof(aVideoNowBytesOrg); c++) {
 						if (lpBuf2[i + c] != aVideoNowBytesOrg[c]) {
 							bRet = FALSE;
 							break;
 						}
-						if (c == sizeof(aVideoNowBytesOrg) - 1) {
+						if (c == (INT)sizeof(aVideoNowBytesOrg) - 1) {
 							OutputLog(standardOut | fileDisc, "Detected VideoNow B&W\n");
 							bRet = TRUE;
 						}
@@ -472,12 +473,12 @@ BOOL ExecSearchingOffset(
 					return FALSE;
 				}
 				for (INT i = 0; i < CD_RAW_SECTOR_SIZE; i++) {
-					for (size_t c = 0; c < sizeof(aAtariBytes); c++) {
+					for (INT c = 0; c < (INT)sizeof(aAtariBytes); c++) {
 						if (lpBuf[i + c] != aAtariBytes[c]) {
 							bRet = FALSE;
 							break;
 						}
-						if (c == sizeof(aAtariBytes) - 1) {
+						if (c == (INT)sizeof(aAtariBytes) - 1) {
 							OutputLog(standardOut | fileDisc, "Detected Atari Jaguar CD Header\n");
 							bRet = TRUE;
 						}
@@ -739,7 +740,7 @@ BOOL ReadCDForSearchingOffset(
 	return bRet;
 }
 
-BOOL ReadCDForCheckingPregapSync(
+static BOOL ReadCDForCheckingPregapSync(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice
 ) {
@@ -787,52 +788,6 @@ BOOL ReadCDForCheckingPregapSync(
 	}
 	OutputString("\n");
 	return TRUE;
-}
-
-BOOL IsThereNonZeroByte(
-	PEXT_ARG pExtArg,
-	PDEVICE pDevice,
-	PDISC pDisc,
-	LPBYTE lpCmd,
-	INT nLBA,
-	LPBYTE aBuf,
-	LPINT nPos
-) {
-	BYTE byScsiStatus = 0;
-	BOOL bRet = TRUE;
-
-	if (IsValid0xF1SupportedDrive(pDevice) &&
-		0 < nLBA - pDisc->SCSI.nAllLength && nLBA - pDisc->SCSI.nAllLength < (INT)pDisc->uiCachedSectorNum) {
-		memcpy(aBuf, pDisc->lpCachedBuf + F1_BUFFER_SIZE * (nLBA - pDisc->SCSI.nAllLength), CD_RAW_SECTOR_SIZE);
-	}
-	else if (!ExecReadCD(pExtArg, pDevice, lpCmd, nLBA, aBuf,
-		CD_RAW_SECTOR_WITH_C2_294_AND_SUBCODE_SIZE, _T(__FUNCTION__), __LINE__)
-		|| byScsiStatus >= SCSISTAT_CHECK_CONDITION) {
-		OutputLog(standardOut | fileDisc, "can't read\n");
-		bRet = FALSE;
-	}
-
-	if (bRet) {
-		INT nTmp = -0xff;
-		if (nLBA < 76) {
-			for (INT i = 0; i < CD_RAW_SECTOR_SIZE; i++) {
-				if (aBuf[i] != 0) {
-					nTmp = i;
-					break;
-				}
-			}
-		}
-		else {
-			for (INT i = CD_RAW_SECTOR_SIZE - 1; 0 <= i; i--) {
-				if (aBuf[i] != 0) {
-					nTmp = i;
-					break;
-				}
-			}
-		}
-		*nPos = nTmp;
-	}
-	return bRet;
 }
 
 BOOL ReadCDForCheckingReadInOut(
@@ -1118,12 +1073,13 @@ BOOL ReadCDForCheckingSubQAdr(
 			memcpy(pDiscPerSector->mainHeader.current, lpBuf + nOfs, MAINHEADER_MODE1_SIZE);
 			// this func is used to get a SubChannel Offset
 			SetTmpSubchFromBuffer(&pDiscPerSector->subch.current, pDiscPerSector->subcode.current);
-			pDiscPerSector->subch.current.byCtl = (BYTE)((BYTE)(pDiscPerSector->subcode.current[12] >> 4) & 0x0f);
+			BYTE byCtl = (BYTE)(pDiscPerSector->subcode.current[12] >> 4);
+			pDiscPerSector->subch.current.byCtl = (UCHAR)(byCtl & 0x0f);
 			*byMode = GetMode(pDiscPerSector, unscrambled);
 		}
 
 		BOOL bCRC = FALSE;
-		WORD crc16 = (WORD)GetCrc16CCITT(10, &pDiscPerSector->subcode.current[12]);
+		WORD crc16 = GetCrc16CCITT(10, &pDiscPerSector->subcode.current[12]);
 		BYTE tmp1 = HIBYTE(crc16);
 		BYTE tmp2 = LOBYTE(crc16);
 		if (pDiscPerSector->subcode.current[22] == tmp1 && pDiscPerSector->subcode.current[23] == tmp2) {
@@ -1149,8 +1105,7 @@ BOOL ReadCDForCheckingSubQAdr(
 				CHAR szCatalog[META_CATALOG_SIZE] = {};
 				if (!bCheckMCN) {
 					SetMCNToString(pDisc, pDiscPerSector->subcode.current, szCatalog, FALSE);
-					strncpy(szTmpCatalog, szCatalog, SIZE_OF_ARRAY(szTmpCatalog) - 1);
-					szTmpCatalog[META_CATALOG_SIZE - 1] = 0;
+					strncpy(szTmpCatalog, szCatalog, SIZE_OF_ARRAY(szTmpCatalog));
 					bCheckMCN = bMCN;
 				}
 				else if (!pDisc->SUB.byCatalog) {
@@ -1178,8 +1133,7 @@ BOOL ReadCDForCheckingSubQAdr(
 				CHAR szISRC[META_ISRC_SIZE] = {};
 				if (!bCheckISRC) {
 					SetISRCToString(pDisc, pDiscPerSector, szISRC, FALSE);
-					strncpy(szTmpISRC, szISRC, SIZE_OF_ARRAY(szTmpISRC) - 1);
-					szTmpISRC[META_ISRC_SIZE - 1] = 0;
+					strncpy(szTmpISRC, szISRC, SIZE_OF_ARRAY(szTmpISRC));
 					bCheckISRC = bISRC;
 				}
 				else if (!pDisc->SUB.lpISRCList[byIdxOfTrack]) {
@@ -1205,8 +1159,7 @@ BOOL ReadCDForCheckingSubQAdr(
 			CHAR szAdr6[META_ADR6_SIZE] = {};
 			if (!bCheckAdr6) {
 				SetAdr6ToString(pDisc, pDiscPerSector->subcode.current, szAdr6, FALSE);
-				strncpy(szTmpAdr6, szAdr6, SIZE_OF_ARRAY(szTmpAdr6) - 1);
-				szTmpAdr6[META_ADR6_SIZE - 1] = 0;
+				strncpy(szTmpAdr6, szAdr6, SIZE_OF_ARRAY(szTmpAdr6));
 				bCheckAdr6 = bAdr6;
 			}
 			else if (!pDisc->SUB.byAdr6) {
@@ -1235,7 +1188,7 @@ BOOL ReadCDForCheckingSubQAdr(
 	return TRUE;
 }
 
-BOOL ReadCDForCheckingScrambled(
+static BOOL ReadCDForCheckingScrambled(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
 	PDISC pDisc
@@ -1263,7 +1216,7 @@ BOOL ReadCDForCheckingScrambled(
 	return TRUE;
 }
 
-BOOL ReadCDForCheckingSubPack(
+static BOOL ReadCDForCheckingSubPack(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice
 ) {
@@ -1285,7 +1238,7 @@ BOOL ReadCDForCheckingSubPack(
 	return TRUE;
 }
 
-BOOL ReadCDForCheckingSubRtoW(
+static BOOL ReadCDForCheckingSubRtoW(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
 	PDISC pDisc
@@ -1529,7 +1482,7 @@ BOOL ReadCDForCheckingSubRtoW(
 	return bRet;
 }
 
-BOOL IsImageSig(
+static BOOL IsImageSig(
 	LPBYTE lpBuf,
 	INT nSignature
 ) {
@@ -1540,7 +1493,7 @@ BOOL IsImageSig(
 	return FALSE;
 }
 
-BOOL IsSecuromDllSig(
+static BOOL IsSecuromDllSig(
 	LPBYTE lpBuf,
 	UINT i
 ) {
@@ -1551,7 +1504,7 @@ BOOL IsSecuromDllSig(
 	return FALSE;
 }
 
-LONG GetOfsOfSecuromDllSig(
+static LONG GetOfsOfSecuromDllSig(
 	LPBYTE lpBuf,
 	UINT i
 ) {
@@ -1678,7 +1631,7 @@ cleanup:
 #if defined(_WIN32)
 extern "C" UINT CALLBACK CabinetCallback(
 #else
-UINT CabinetCallback(
+static UINT CabinetCallback(
 #endif
 	PVOID pMyInstallData,
 	UINT  Notification,
@@ -1720,7 +1673,7 @@ UINT CabinetCallback(
 	return lRetVal;
 }
 
-BOOL ReadExeFromFile(
+static BOOL ReadExeFromFile(
 	PEXT_ARG pExtArg,
 	PDISC pDisc,
 	LPCTSTR szFullPath,
@@ -1741,8 +1694,11 @@ BOOL ReadExeFromFile(
 	}
 	size_t readsize = fread(lpBuf, sizeof(BYTE), bufsize, fp);
 
-	if (IsImageSig(lpBuf, IMAGE_DOS_SIGNATURE)) {
-		PIMAGE_DOS_HEADER pIDh = (PIMAGE_DOS_HEADER)&lpBuf[0];
+	if (readsize >= sizeof(IMAGE_DOS_HEADER) &&
+		IsImageSig(lpBuf, IMAGE_DOS_SIGNATURE)) {
+		IMAGE_DOS_HEADER IDh = {};
+		memcpy(&IDh, lpBuf, sizeof(IDh));
+		PIMAGE_DOS_HEADER pIDh = &IDh;
 		OutputVolDescLog(OUTPUT_DHYPHEN_PLUS_STR("%s"), szFileName);
 		OutputFsImageDosHeader(pIDh);
 
@@ -1751,41 +1707,45 @@ BOOL ReadExeFromFile(
 		}
 		else {
 			if (IsImageSig(&lpBuf[pIDh->e_lfanew], IMAGE_NT_SIGNATURE)) {
-				PIMAGE_NT_HEADERS32 pINH = (PIMAGE_NT_HEADERS32)&lpBuf[pIDh->e_lfanew];
+				IMAGE_NT_HEADERS32 INH = {};
+				memcpy(&INH, lpBuf + pIDh->e_lfanew, sizeof(INH));
+				PIMAGE_NT_HEADERS32 pINH = &INH;
 				OutputFsImageNtHeader(pINH);
 
-				DWORD dwExportVirtualAddress = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].VirtualAddress;
-				DWORD dwExportSize = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].Size;
-				DWORD dwExportPointerToRawData = 0;
-				DWORD dwImportVirtualAddress = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress;
-				DWORD dwImportSize = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].Size;
-				DWORD dwImportPointerToRawData = 0;
-				DWORD dwResourceVirtualAddress = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_RESOURCE].VirtualAddress;
-				DWORD dwResourceSize = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_RESOURCE].Size;
-				DWORD dwResourcePointerToRawData = 0;
-				ULONG nOfs = pIDh->e_lfanew + sizeof(IMAGE_NT_HEADERS32);
+				UINT uiExportVirtualAddress = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].VirtualAddress;
+				UINT uiExportSize = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].Size;
+				UINT uiExportPointerToRawData = 0;
+				UINT uiImportVirtualAddress = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress;
+				UINT uiImportSize = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].Size;
+				UINT uiImportPointerToRawData = 0;
+				UINT uiResourceVirtualAddress = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_RESOURCE].VirtualAddress;
+				UINT uiResourceSize = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_RESOURCE].Size;
+				UINT uiResourcePointerToRawData = 0;
+				size_t stOfs = (size_t)pIDh->e_lfanew + sizeof(IMAGE_NT_HEADERS32);
 				BOOL bSecurom = FALSE;
 
 				for (INT i = 0; i < pINH->FileHeader.NumberOfSections; i++) {
-					PIMAGE_SECTION_HEADER pISH = (PIMAGE_SECTION_HEADER)&lpBuf[nOfs];
+					IMAGE_SECTION_HEADER ISH = {};
+					memcpy(&ISH, lpBuf + stOfs, sizeof(ISH));
+					PIMAGE_SECTION_HEADER pISH = &ISH;
 					OutputFsImageSectionHeader(pExtArg, pDisc, pISH, &bSecurom);
-					nOfs += sizeof(IMAGE_SECTION_HEADER);
-					if (pISH->VirtualAddress <= dwExportVirtualAddress && dwExportVirtualAddress <= pISH->VirtualAddress + pISH->Misc.VirtualSize) {
-						dwExportPointerToRawData = pISH->PointerToRawData + dwExportVirtualAddress - pISH->VirtualAddress;
+					stOfs += sizeof(IMAGE_SECTION_HEADER);
+					if (pISH->VirtualAddress <= uiExportVirtualAddress && uiExportVirtualAddress <= pISH->VirtualAddress + pISH->Misc.VirtualSize) {
+						uiExportPointerToRawData = pISH->PointerToRawData + uiExportVirtualAddress - pISH->VirtualAddress;
 					}
-					if (pISH->VirtualAddress <= dwImportVirtualAddress && dwImportVirtualAddress <= pISH->VirtualAddress + pISH->Misc.VirtualSize) {
-						dwImportPointerToRawData = pISH->PointerToRawData + dwImportVirtualAddress - pISH->VirtualAddress;
+					if (pISH->VirtualAddress <= uiImportVirtualAddress && uiImportVirtualAddress <= pISH->VirtualAddress + pISH->Misc.VirtualSize) {
+						uiImportPointerToRawData = pISH->PointerToRawData + uiImportVirtualAddress - pISH->VirtualAddress;
 					}
-					if (pISH->VirtualAddress <= dwResourceVirtualAddress && dwResourceVirtualAddress <= pISH->VirtualAddress + pISH->Misc.VirtualSize) {
-						dwResourcePointerToRawData = pISH->PointerToRawData + dwResourceVirtualAddress - pISH->VirtualAddress;
+					if (pISH->VirtualAddress <= uiResourceVirtualAddress && uiResourceVirtualAddress <= pISH->VirtualAddress + pISH->Misc.VirtualSize) {
+						uiResourcePointerToRawData = pISH->PointerToRawData + uiResourceVirtualAddress - pISH->VirtualAddress;
 					}
 				}
 
-				if (dwExportSize > 0) {
-					if (bufsize < dwExportSize) {
-						bufsize = dwExportSize;
+				if (uiExportSize > 0) {
+					if (bufsize < uiExportSize) {
+						bufsize = uiExportSize;
 						LPBYTE lpBuf2 = NULL;
-						if (NULL == (lpBuf2 = (LPBYTE)realloc(lpBuf, dwExportSize))) {
+						if (NULL == (lpBuf2 = (LPBYTE)realloc(lpBuf, uiExportSize))) {
 							OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 							FreeAndNull(lpBuf);
 							FcloseAndNull(fp);
@@ -1793,18 +1753,18 @@ BOOL ReadExeFromFile(
 						}
 						lpBuf = lpBuf2;
 					}
-					fseek(fp, (LONG)dwExportPointerToRawData, SEEK_SET);
+					fseek(fp, (LONG)uiExportPointerToRawData, SEEK_SET);
 					readsize = fread(lpBuf, sizeof(BYTE), bufsize, fp);
-					OutputMainInfoLog("dwExportVirtualAddress: 0x%lx, dwExportSize: 0x%lx\n", dwExportVirtualAddress, dwExportSize);
-					OutputMainChannel(fileMainInfo, lpBuf, NULL, 0, bufsize + bufsize % 16);
-					OutputExportDirectory(lpBuf, bufsize, dwExportVirtualAddress, 0);
+					OutputMainInfoLog("uiExportVirtualAddress: 0x%x, uiExportSize: 0x%x\n", uiExportVirtualAddress, uiExportSize);
+					OutputMainChannel(fileMainInfo, lpBuf, NULL, 0, readsize);
+					OutputExportDirectory(lpBuf, readsize, uiExportVirtualAddress, 0);
 				}
 
-				if (dwImportSize > 0) {
-					if (bufsize < dwImportSize) {
-						bufsize = dwImportSize;
+				if (uiImportSize > 0) {
+					if (bufsize < uiImportSize) {
+						bufsize = uiImportSize;
 						LPBYTE lpBuf2 = NULL;
-						if (NULL == (lpBuf2 = (LPBYTE)realloc(lpBuf, dwImportSize))) {
+						if (NULL == (lpBuf2 = (LPBYTE)realloc(lpBuf, uiImportSize))) {
 							OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 							FreeAndNull(lpBuf);
 							FcloseAndNull(fp);
@@ -1812,18 +1772,18 @@ BOOL ReadExeFromFile(
 						}
 						lpBuf = lpBuf2;
 					}
-					fseek(fp, (LONG)dwImportPointerToRawData, SEEK_SET);
+					fseek(fp, (LONG)uiImportPointerToRawData, SEEK_SET);
 					readsize = fread(lpBuf, sizeof(BYTE), bufsize, fp);
-					OutputMainInfoLog("dwImportVirtualAddress: 0x%lx, dwImportSize: 0x%lx\n", dwImportVirtualAddress, dwImportSize);
-					OutputMainChannel(fileMainInfo, lpBuf, NULL, 0, bufsize + bufsize % 16);
-					OutputImportDirectory(lpBuf, bufsize, dwImportVirtualAddress, 0);
+					OutputMainInfoLog("uiImportVirtualAddress: 0x%x, uiImportSize: 0x%x\n", uiImportVirtualAddress, uiImportSize);
+					OutputMainChannel(fileMainInfo, lpBuf, NULL, 0, readsize);
+					OutputImportDirectory(lpBuf, readsize, uiImportVirtualAddress, 0);
 				}
 
-				if (dwResourceSize > 0) {
-					if (bufsize < dwResourceSize) {
-						bufsize = dwResourceSize;
+				if (uiResourceSize > 0) {
+					if (bufsize < uiResourceSize) {
+						bufsize = uiResourceSize;
 						LPBYTE lpBuf2 = NULL;
-						if (NULL == (lpBuf2 = (LPBYTE)realloc(lpBuf, dwResourceSize))) {
+						if (NULL == (lpBuf2 = (LPBYTE)realloc(lpBuf, uiResourceSize))) {
 							OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 							FreeAndNull(lpBuf);
 							FcloseAndNull(fp);
@@ -1831,14 +1791,14 @@ BOOL ReadExeFromFile(
 						}
 						lpBuf = lpBuf2;
 					}
-					fseek(fp, (LONG)dwResourcePointerToRawData, SEEK_SET);
+					fseek(fp, (LONG)uiResourcePointerToRawData, SEEK_SET);
 					readsize = fread(lpBuf, sizeof(BYTE), bufsize, fp);
-					OutputMainInfoLog("dwResourceVirtualAddress: 0x%lx, dwResourceSize: 0x%lx\n", dwResourceVirtualAddress, dwResourceSize);
-					OutputMainChannel(fileMainInfo, lpBuf, NULL, 0, bufsize + bufsize % 16);
+					OutputMainInfoLog("uiResourceVirtualAddress: 0x%x, uiResourceSize: 0x%x\n", uiResourceVirtualAddress, uiResourceSize);
+					OutputMainChannel(fileMainInfo, lpBuf, NULL, 0, readsize);
 					_TCHAR szTab[256] = {};
 					szTab[0] = _T('\t');
 					WCHAR wszFileVer[FILE_VERSION_SIZE] = { 0 };
-					OutputResourceDirectory(lpBuf, bufsize, dwResourceVirtualAddress, 0, 0, wszFileVer, szTab);
+					OutputResourceDirectory(lpBuf, readsize, uiResourceVirtualAddress, 0, 0, wszFileVer, szTab);
 					if (wszFileVer[0] != 0 && _tcscasestr(szFileName, _T(".EXE"))) {
 						OutputLog(standardOut | fileDisc, " %s: File Version %ls\n", szFileName, wszFileVer);
 					}
@@ -1897,7 +1857,7 @@ BOOL ReadExeFromFile(
 							}
 							for (UINT i = 0; i < uiSecuromReadSize - 8; i++) {
 								if (IsSecuromDllSig(lpBuf, i)) {
-									LONG lSigPos = (LONG)(ftell(fp) - uiSecuromReadSize + i);
+									LONG lSigPos = ftell(fp) - (LONG)(uiSecuromReadSize + i);
 									LONG lSigOfs = GetOfsOfSecuromDllSig(lpBuf, i);
 									if (lSigPos == lSigOfs) {
 										OutputSecuRomDllDescrambledHeader(lpBuf, i);
@@ -1915,7 +1875,9 @@ BOOL ReadExeFromFile(
 				}
 			}
 			else if (IsImageSig(&lpBuf[pIDh->e_lfanew], IMAGE_OS2_SIGNATURE)) {
-				OutputFsImageOS2Header((PIMAGE_OS2_HEADER)&lpBuf[pIDh->e_lfanew]);
+				IMAGE_OS2_HEADER IOH = {};
+				memcpy(&IOH, lpBuf + pIDh->e_lfanew, sizeof(IOH));
+				OutputFsImageOS2Header(&IOH);
 			}
 			else if (IsImageSig(&lpBuf[pIDh->e_lfanew], IMAGE_OS2_SIGNATURE_LE)) {
 				// TODO
@@ -1935,7 +1897,7 @@ BOOL ReadExeFromFile(
 #define FILE_SEARCH 2
 #define FILE_CREATE 3
 
-BOOL ProcessDirectory(
+static BOOL ProcessDirectory(
 	PEXT_ARG pExtArg, 
 	PDISC pDisc,
 	LPTSTR szExtractdir,
@@ -2011,7 +1973,7 @@ BOOL ProcessDirectory(
 #include <sys/param.h>
 #include <sys/mount.h>
 #endif
-BOOL GetFullPathWithDrive(
+static BOOL GetFullPathWithDrive(
 	PDEVICE pDevice,
 	PDISC pDisc,
 	INT nIdx,
@@ -2111,21 +2073,21 @@ BOOL ReadCDForCheckingExe(
 	LPBYTE lpBuf
 ) {
 	BOOL bRet = TRUE;
-	DWORD dwSize = DISC_MAIN_DATA_SIZE;
+	UINT uiSize = DISC_MAIN_DATA_SIZE;
 	BYTE byTransferLen = 1;
 	BYTE byRoopLen = byTransferLen;
-	SetCommandForTransferLength(pExecType, pDevice, pCdb, dwSize, &byTransferLen, &byRoopLen);
+	SetCommandForTransferLength(pExecType, pDevice, pCdb, uiSize, &byTransferLen, &byRoopLen);
 
 	BOOL bIscCab = FALSE;
 
 	for (INT n = 0; pDisc->PROTECT.pExtentPosForExe[n] != 0; n++) {
 		if (pDisc->SCSI.nAllLength <= pDisc->PROTECT.pExtentPosForExe[n]) {
 			OutputMainErrorLog(
-				"%s: Location of Extent size is over the all sector size. Skip reading\n", pDisc->PROTECT.pNameForExe[n]);
+				"%" CHARWIDTH "s: Location of Extent size is over the all sector size. Skip reading\n", pDisc->PROTECT.pNameForExe[n]);
 			continue;
 		}
 		if (!ExecReadCD(pExtArg, pDevice, pCdb, pDisc->PROTECT.pExtentPosForExe[n],
-			lpBuf, dwSize, _T(__FUNCTION__), __LINE__)) {
+			lpBuf, uiSize, _T(__FUNCTION__), __LINE__)) {
 			continue;
 		}
 		BOOL bCab = FALSE;
@@ -2160,24 +2122,24 @@ BOOL ReadCDForCheckingExe(
 					_tcscat(szTmpPath, _T("!extracted/"));
 #endif
 					if (ProcessDirectory(pExtArg, pDisc, szTmpPath, FILE_CREATE) == FALSE && GetLastError() != 2) {
-						OutputErrorString("Failed to FILE_CREATE, file: %s\n", FullPathWithDrive);
+						OutputErrorString("Failed to FILE_CREATE, file: %" CHARWIDTH "s\n", FullPathWithDrive);
 						continue;
 					}
 #ifdef _WIN32
 					SetupIterateCabinetA(FullPathWithDrive, 0, (PSP_FILE_CALLBACK)(PVOID)CabinetCallback, szTmpPath);
 #else
 					if (MySetupIterateCabinetA(FullPathWithDrive, (MY_PSP_FILE_CALLBACK)CabinetCallback, szTmpPath) == -1) {
-						OutputErrorString("Failed to MySetupIterateCabinetA, file: %s\n", FullPathWithDrive);
+						OutputErrorString("Failed to MySetupIterateCabinetA, file: %" CHARWIDTH "s\n", FullPathWithDrive);
 						continue;
 					}
 #endif
 					// Search exe, dll from extracted file
 					if (ProcessDirectory(pExtArg, pDisc, szTmpPath, FILE_SEARCH) == FALSE) {
-						OutputErrorString("Failed to FILE_SEARCH, file: %s\n", FullPathWithDrive);
+						OutputErrorString("Failed to FILE_SEARCH, file: %" CHARWIDTH "s\n", FullPathWithDrive);
 						continue;
 					}
 					if (ProcessDirectory(pExtArg, pDisc, szTmpPath, FILE_DELETE) == FALSE) {
-						OutputErrorString("Failed to FILE_DELETE, file: %s\n", FullPathWithDrive);
+						OutputErrorString("Failed to FILE_DELETE, file: %" CHARWIDTH "s\n", FullPathWithDrive);
 						continue;
 					}
 					bCab = TRUE;
@@ -2206,12 +2168,12 @@ BOOL ReadCDForCheckingExe(
 				_tcscat(szTmpPath, _T("!extracted/"));
 #endif
 				if (ProcessDirectory(pExtArg, pDisc, szTmpPath, FILE_CREATE) == FALSE && GetLastError() != 2) {
-					OutputErrorString("Failed to FILE_CREATE, file: %s\n", FullPathWithDrive);
+					OutputErrorString("Failed to FILE_CREATE, file: %" CHARWIDTH "s\n", FullPathWithDrive);
 					continue;
 				}
 				Unshield* u = unshield_open(FullPathWithDrive);
 				if (!u) {
-					OutputErrorString("failed to open %s\n", FullPathWithDrive);
+					OutputErrorString("failed to open %" CHARWIDTH "s\n", FullPathWithDrive);
 					continue;
 				}
 				int files = unshield_file_count(u);
@@ -2226,20 +2188,20 @@ BOOL ReadCDForCheckingExe(
 					}
 					if (!_stricmp(p, ".exe") || !_stricmp(p, ".dll")) {
 						char out_path[_MAX_PATH];
-						snprintf(out_path, sizeof(out_path), "%s%s", szTmpPath, name);
+						snprintf(out_path, sizeof(out_path), "%" WCHARWIDTH "s%s", szTmpPath, name);
 
 						if (!unshield_file_save(u, i, out_path)) {
-							OutputErrorString("failed to extract %s\n", name);
+							OutputErrorString("failed to extract %" CHARWIDTH "s\n", name);
 						}
 					}
 				}
 				// Search exe, dll from extracted file
 				if (ProcessDirectory(pExtArg, pDisc, szTmpPath, FILE_SEARCH) == FALSE) {
-					OutputErrorString("Failed to FILE_SEARCH, file: %s\n", FullPathWithDrive);
+					OutputErrorString("Failed to FILE_SEARCH, file: %" CHARWIDTH "s\n", FullPathWithDrive);
 					continue;
 				}
 				if (ProcessDirectory(pExtArg, pDisc, szTmpPath, FILE_DELETE) == FALSE) {
-					OutputErrorString("Failed to FILE_DELETE, file: %s\n", FullPathWithDrive);
+					OutputErrorString("Failed to FILE_DELETE, file: %" CHARWIDTH "s\n", FullPathWithDrive);
 					continue;
 				}
 				bIscCab = TRUE;
@@ -2423,83 +2385,89 @@ BOOL ReadCDForCheckingExe(
 
 		if (!bCab) {
 			if (IsImageSig(lpBuf, IMAGE_DOS_SIGNATURE)) {
-				PIMAGE_DOS_HEADER pIDh = (PIMAGE_DOS_HEADER)&lpBuf[0];
-				if (dwSize < (DWORD)pIDh->e_lfanew) {
-					if (pDevice->dwMaxTransferLength < (DWORD)pIDh->e_lfanew) {
+				IMAGE_DOS_HEADER IDh = {};
+				memcpy(&IDh, lpBuf, sizeof(IDh));
+				PIMAGE_DOS_HEADER pIDh = &IDh;
+				if (uiSize < (UINT)pIDh->e_lfanew) {
+					if (pDevice->uiMaxTransferLength < (UINT)pIDh->e_lfanew) {
 						OutputVolDescLog("%" CHARWIDTH "s: offset is very big (%d). read skip [TODO]\n"
-							, pDisc->PROTECT.pNameForExe[n], pIDh->e_lfanew);
+							, pDisc->PROTECT.pNameForExe[n], (INT)pIDh->e_lfanew);
 					}
 					else {
-						SetCommandForTransferLength(pExecType, pDevice, pCdb, (DWORD)pIDh->e_lfanew, &byTransferLen, &byRoopLen);
-						dwSize = DWORD(DISC_MAIN_DATA_SIZE) * byTransferLen;
+						SetCommandForTransferLength(pExecType, pDevice, pCdb, (UINT)pIDh->e_lfanew, &byTransferLen, &byRoopLen);
+						uiSize = UINT(DISC_MAIN_DATA_SIZE) * byTransferLen;
 						n--;
 					}
 					continue;
 				}
-				if (dwSize > DISC_MAIN_DATA_SIZE) {
+				if (uiSize > DISC_MAIN_DATA_SIZE) {
 					SetCommandForTransferLength(pExecType, pDevice, pCdb, DISC_MAIN_DATA_SIZE, &byTransferLen, &byRoopLen);
-					dwSize = DISC_MAIN_DATA_SIZE;
+					uiSize = DISC_MAIN_DATA_SIZE;
 				}
 				OutputVolDescLog(OUTPUT_DHYPHEN_PLUS_STR_WITH_LBA
 					, pDisc->PROTECT.pExtentPosForExe[n], (UINT)pDisc->PROTECT.pExtentPosForExe[n], pDisc->PROTECT.pNameForExe[n]);
 				OutputFsImageDosHeader(pIDh);
 
 				if (IsImageSig(&lpBuf[pIDh->e_lfanew], IMAGE_NT_SIGNATURE)) {
-					PIMAGE_NT_HEADERS32 pINH = (PIMAGE_NT_HEADERS32)&lpBuf[pIDh->e_lfanew];
+					IMAGE_NT_HEADERS32 INH = {};
+					memcpy(&INH, lpBuf + pIDh->e_lfanew, sizeof(INH));
+					PIMAGE_NT_HEADERS32 pINH = &INH;
 					OutputFsImageNtHeader(pINH);
 
-					DWORD dwExportVirtualAddress = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].VirtualAddress;
-					DWORD dwExportSize = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].Size;
-					DWORD dwExportPointerToRawData = 0;
-					DWORD dwExportDataOfs = 0;
-					DWORD dwExportSectorSize = 0;
-					DWORD dwImportVirtualAddress = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress;
-					DWORD dwImportSize = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].Size;
-					DWORD dwImportPointerToRawData = 0;
-					DWORD dwImportDataOfs = 0;
-					DWORD dwImportSectorSize = 0;
-					DWORD dwResourceVirtualAddress = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_RESOURCE].VirtualAddress;
-					DWORD dwResourceSize = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_RESOURCE].Size;
-					DWORD dwResourcePointerToRawData = 0;
-					DWORD dwResourceDataOfs = 0;
-					DWORD dwResourceSectorSize = 0;
-					ULONG nOfs = pIDh->e_lfanew + sizeof(IMAGE_NT_HEADERS32);
+					UINT uiExportVirtualAddress = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].VirtualAddress;
+					UINT uiExportSize = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].Size;
+					UINT uiExportPointerToRawData = 0;
+					UINT uiExportDataOfs = 0;
+					UINT uiExportSectorSize = 0;
+					UINT uiImportVirtualAddress = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress;
+					UINT uiImportSize = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].Size;
+					UINT uiImportPointerToRawData = 0;
+					UINT uiImportDataOfs = 0;
+					UINT uiImportSectorSize = 0;
+					UINT uiResourceVirtualAddress = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_RESOURCE].VirtualAddress;
+					UINT uiResourceSize = pINH->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_RESOURCE].Size;
+					UINT uiResourcePointerToRawData = 0;
+					UINT uiResourceDataOfs = 0;
+					UINT uiResourceSectorSize = 0;
+					size_t stOfs = (size_t)pIDh->e_lfanew + sizeof(IMAGE_NT_HEADERS32);
 					BOOL bSecurom = FALSE;
 					BOOL bCompress = FALSE;
 
 					for (INT i = 0; i < pINH->FileHeader.NumberOfSections; i++) {
-						PIMAGE_SECTION_HEADER pISH = (PIMAGE_SECTION_HEADER)&lpBuf[nOfs];
+						IMAGE_SECTION_HEADER ISH = {};
+						memcpy(&ISH, lpBuf + stOfs, sizeof(ISH));
+						PIMAGE_SECTION_HEADER pISH = &ISH;
 						OutputFsImageSectionHeader(pExtArg, pDisc, pISH, &bSecurom);
 						if (!strncmp((PCHAR)pISH->Name, ".petite", 7)) {
 							bCompress = TRUE;
 						}
-						nOfs += sizeof(IMAGE_SECTION_HEADER);
+						stOfs += sizeof(IMAGE_SECTION_HEADER);
 
-						if (pISH->VirtualAddress <= dwExportVirtualAddress && dwExportVirtualAddress <= pISH->VirtualAddress + pISH->Misc.VirtualSize) {
-							dwExportPointerToRawData = pISH->PointerToRawData + dwExportVirtualAddress - pISH->VirtualAddress;
-							dwExportDataOfs = dwExportPointerToRawData % DISC_MAIN_DATA_SIZE;
-							DWORD dwTmpSize = dwExportDataOfs + pISH->SizeOfRawData;
-							dwExportSectorSize = DISC_MAIN_DATA_SIZE * (dwTmpSize / DISC_MAIN_DATA_SIZE + 1);
-							if (dwExportSectorSize > pDevice->dwMaxTransferLength) {
-								dwExportSectorSize = pDevice->dwMaxTransferLength;
+						if (pISH->VirtualAddress <= uiExportVirtualAddress && uiExportVirtualAddress <= pISH->VirtualAddress + pISH->Misc.VirtualSize) {
+							uiExportPointerToRawData = pISH->PointerToRawData + uiExportVirtualAddress - pISH->VirtualAddress;
+							uiExportDataOfs = uiExportPointerToRawData % DISC_MAIN_DATA_SIZE;
+							UINT uiTmpSize = uiExportDataOfs + pISH->SizeOfRawData;
+							uiExportSectorSize = DISC_MAIN_DATA_SIZE * (uiTmpSize / DISC_MAIN_DATA_SIZE + 1);
+							if (uiExportSectorSize > pDevice->uiMaxTransferLength) {
+								uiExportSectorSize = pDevice->uiMaxTransferLength;
 							}
 						}
-						if (pISH->VirtualAddress <= dwImportVirtualAddress && dwImportVirtualAddress <= pISH->VirtualAddress + pISH->Misc.VirtualSize) {
-							dwImportPointerToRawData = pISH->PointerToRawData + dwImportVirtualAddress - pISH->VirtualAddress;
-							dwImportDataOfs = dwImportPointerToRawData % DISC_MAIN_DATA_SIZE;
-							DWORD dwTmpSize = dwImportDataOfs + pISH->SizeOfRawData;
-							dwImportSectorSize = DISC_MAIN_DATA_SIZE * (dwTmpSize / DISC_MAIN_DATA_SIZE + 1);
-							if (dwImportSectorSize > pDevice->dwMaxTransferLength) {
-								dwImportSectorSize = pDevice->dwMaxTransferLength;
+						if (pISH->VirtualAddress <= uiImportVirtualAddress && uiImportVirtualAddress <= pISH->VirtualAddress + pISH->Misc.VirtualSize) {
+							uiImportPointerToRawData = pISH->PointerToRawData + uiImportVirtualAddress - pISH->VirtualAddress;
+							uiImportDataOfs = uiImportPointerToRawData % DISC_MAIN_DATA_SIZE;
+							UINT uiTmpSize = uiImportDataOfs + pISH->SizeOfRawData;
+							uiImportSectorSize = DISC_MAIN_DATA_SIZE * (uiTmpSize / DISC_MAIN_DATA_SIZE + 1);
+							if (uiImportSectorSize > pDevice->uiMaxTransferLength) {
+								uiImportSectorSize = pDevice->uiMaxTransferLength;
 							}
 						}
-						if (pISH->VirtualAddress <= dwResourceVirtualAddress && dwResourceVirtualAddress <= pISH->VirtualAddress + pISH->Misc.VirtualSize) {
-							dwResourcePointerToRawData = pISH->PointerToRawData + dwResourceVirtualAddress - pISH->VirtualAddress;
-							dwResourceDataOfs = dwResourcePointerToRawData % DISC_MAIN_DATA_SIZE;
-							DWORD dwTmpSize = dwResourceDataOfs + pISH->SizeOfRawData;
-							dwResourceSectorSize = DISC_MAIN_DATA_SIZE * (dwTmpSize / DISC_MAIN_DATA_SIZE + 1);
-							if (dwResourceSectorSize > pDevice->dwMaxTransferLength) {
-								dwResourceSectorSize = pDevice->dwMaxTransferLength;
+						if (pISH->VirtualAddress <= uiResourceVirtualAddress && uiResourceVirtualAddress <= pISH->VirtualAddress + pISH->Misc.VirtualSize) {
+							uiResourcePointerToRawData = pISH->PointerToRawData + uiResourceVirtualAddress - pISH->VirtualAddress;
+							uiResourceDataOfs = uiResourcePointerToRawData % DISC_MAIN_DATA_SIZE;
+							UINT uiTmpSize = uiResourceDataOfs + pISH->SizeOfRawData;
+							uiResourceSectorSize = DISC_MAIN_DATA_SIZE * (uiTmpSize / DISC_MAIN_DATA_SIZE + 1);
+							if (uiResourceSectorSize > pDevice->uiMaxTransferLength) {
+								uiResourceSectorSize = pDevice->uiMaxTransferLength;
 							}
 						}
 					}
@@ -2508,64 +2476,64 @@ BOOL ReadCDForCheckingExe(
 						OutputVolDescLog("Skipped reading Export, Import, Resource data due to the compressed data\n");
 					}
 					else {
-						if (dwExportSize > 0) {
-							INT nExpSection = pDisc->PROTECT.pExtentPosForExe[n] + (INT)dwExportPointerToRawData / DISC_MAIN_DATA_SIZE;
-							SetCommandForTransferLength(pExecType, pDevice, pCdb, dwExportSectorSize, &byTransferLen, &byRoopLen);
+						if (uiExportSize > 0) {
+							INT nExpSection = pDisc->PROTECT.pExtentPosForExe[n] + (INT)uiExportPointerToRawData / DISC_MAIN_DATA_SIZE;
+							SetCommandForTransferLength(pExecType, pDevice, pCdb, uiExportSectorSize, &byTransferLen, &byRoopLen);
 							if (pDisc->SCSI.nAllLength <= nExpSection) {
-								OutputMainErrorLog("%s: Export size is over the all sector size. Skip reading\n", pDisc->PROTECT.pNameForExe[n]);
+								OutputMainErrorLog("%" CHARWIDTH "s: Export size is over the all sector size. Skip reading\n", pDisc->PROTECT.pNameForExe[n]);
 								continue;
 							}
-							if (!ExecReadCD(pExtArg, pDevice, pCdb, nExpSection, lpBuf, dwExportSectorSize, _T(__FUNCTION__), __LINE__)) {
+							if (!ExecReadCD(pExtArg, pDevice, pCdb, nExpSection, lpBuf, uiExportSectorSize, _T(__FUNCTION__), __LINE__)) {
 								continue;
 							}
-							OutputMainInfoLog("dwExportVirtualAddress: 0x%lx, dwExportSize: 0x%lx, dwExportDataOfs: 0x%lx\n"
-								, dwExportVirtualAddress, dwExportSize, dwExportDataOfs);
-							OutputMainChannel(fileMainInfo, lpBuf, NULL, nExpSection, dwExportSectorSize);
-							OutputExportDirectory(lpBuf, dwExportSectorSize, dwExportVirtualAddress, dwExportDataOfs);
+							OutputMainInfoLog("uiExportVirtualAddress: 0x%x, uiExportSize: 0x%x, uiExportDataOfs: 0x%x\n"
+								, uiExportVirtualAddress, uiExportSize, uiExportDataOfs);
+							OutputMainChannel(fileMainInfo, lpBuf, NULL, nExpSection, uiExportSectorSize);
+							OutputExportDirectory(lpBuf, uiExportSectorSize, uiExportVirtualAddress, uiExportDataOfs);
 						}
-						if (dwImportSize > 0) {
-							INT nImpSection = pDisc->PROTECT.pExtentPosForExe[n] + (INT)dwImportPointerToRawData / DISC_MAIN_DATA_SIZE;
+						if (uiImportSize > 0) {
+							INT nImpSection = pDisc->PROTECT.pExtentPosForExe[n] + (INT)uiImportPointerToRawData / DISC_MAIN_DATA_SIZE;
 							if (pDisc->SCSI.nAllLength <= nImpSection) {
-								OutputMainErrorLog("%s: Import size is over the all sector size. Skip reading\n", pDisc->PROTECT.pNameForExe[n]);
+								OutputMainErrorLog("%" CHARWIDTH "s: Import size is over the all sector size. Skip reading\n", pDisc->PROTECT.pNameForExe[n]);
 								continue;
 							}
-							SetCommandForTransferLength(pExecType, pDevice, pCdb, dwImportSectorSize, &byTransferLen, &byRoopLen);
-							if (!ExecReadCD(pExtArg, pDevice, pCdb, nImpSection, lpBuf, dwImportSectorSize, _T(__FUNCTION__), __LINE__)) {
+							SetCommandForTransferLength(pExecType, pDevice, pCdb, uiImportSectorSize, &byTransferLen, &byRoopLen);
+							if (!ExecReadCD(pExtArg, pDevice, pCdb, nImpSection, lpBuf, uiImportSectorSize, _T(__FUNCTION__), __LINE__)) {
 								continue;
 							}
-							OutputMainInfoLog("dwImportVirtualAddress: 0x%lx, dwImportSize: 0x%lx, dwImportDataOfs: 0x%lx\n"
-								, dwImportVirtualAddress, dwImportSize, dwImportDataOfs);
-							OutputMainChannel(fileMainInfo, lpBuf, NULL, nImpSection, dwImportSectorSize);
-							OutputImportDirectory(lpBuf, dwImportSectorSize, dwImportVirtualAddress, dwImportDataOfs);
+							OutputMainInfoLog("uiImportVirtualAddress: 0x%x, uiImportSize: 0x%x, uiImportDataOfs: 0x%x\n"
+								, uiImportVirtualAddress, uiImportSize, uiImportDataOfs);
+							OutputMainChannel(fileMainInfo, lpBuf, NULL, nImpSection, uiImportSectorSize);
+							OutputImportDirectory(lpBuf, uiImportSectorSize, uiImportVirtualAddress, uiImportDataOfs);
 						}
-						if (dwResourceSize > 0) {
-							INT nResSection = pDisc->PROTECT.pExtentPosForExe[n] + (INT)dwResourcePointerToRawData / DISC_MAIN_DATA_SIZE;
+						if (uiResourceSize > 0) {
+							INT nResSection = pDisc->PROTECT.pExtentPosForExe[n] + (INT)uiResourcePointerToRawData / DISC_MAIN_DATA_SIZE;
 							if (pDisc->SCSI.nAllLength <= nResSection) {
-								OutputMainErrorLog("%s: Resource size is over the all sector size. Skip reading\n", pDisc->PROTECT.pNameForExe[n]);
+								OutputMainErrorLog("%" CHARWIDTH "s: Resource size is over the all sector size. Skip reading\n", pDisc->PROTECT.pNameForExe[n]);
 								continue;
 							}
-							SetCommandForTransferLength(pExecType, pDevice, pCdb, dwResourceSectorSize, &byTransferLen, &byRoopLen);
-							if (!ExecReadCD(pExtArg, pDevice, pCdb, nResSection, lpBuf, dwResourceSectorSize, _T(__FUNCTION__), __LINE__)) {
+							SetCommandForTransferLength(pExecType, pDevice, pCdb, uiResourceSectorSize, &byTransferLen, &byRoopLen);
+							if (!ExecReadCD(pExtArg, pDevice, pCdb, nResSection, lpBuf, uiResourceSectorSize, _T(__FUNCTION__), __LINE__)) {
 								continue;
 							}
-							OutputMainInfoLog("dwResourceVirtualAddress: 0x%lx, dwResourceSize: 0x%lx, dwResourceDataOfs: 0x%lx\n"
-								, dwResourceVirtualAddress, dwResourceSize, dwResourceDataOfs);
-							OutputMainChannel(fileMainInfo, lpBuf, NULL, nResSection, dwResourceSectorSize);
+							OutputMainInfoLog("uiResourceVirtualAddress: 0x%x, uiResourceSize: 0x%x, uiResourceDataOfs: 0x%x\n"
+								, uiResourceVirtualAddress, uiResourceSize, uiResourceDataOfs);
+							OutputMainChannel(fileMainInfo, lpBuf, NULL, nResSection, uiResourceSectorSize);
 							_TCHAR szTab[256] = {};
 							szTab[0] = _T('\t');
 							WCHAR wszFileVer[FILE_VERSION_SIZE] = { 0 };
-							OutputResourceDirectory(lpBuf, dwResourceSectorSize, dwResourceVirtualAddress, dwResourceDataOfs, 0, wszFileVer, szTab);
+							OutputResourceDirectory(lpBuf, uiResourceSectorSize, uiResourceVirtualAddress, uiResourceDataOfs, 0, wszFileVer, szTab);
 							if (wszFileVer[0] != 0 && strcasestr(pDisc->PROTECT.pNameForExe[n], ".EXE")) {
 								OutputLog(standardOut | fileDisc, " %" CHARWIDTH "s: File Version %ls\n", pDisc->PROTECT.pNameForExe[n], wszFileVer);
 							}
 						}
 					}
-					dwSize = DISC_MAIN_DATA_SIZE;
-					SetCommandForTransferLength(pExecType, pDevice, pCdb, dwSize, &byTransferLen, &byRoopLen);
+					uiSize = DISC_MAIN_DATA_SIZE;
+					SetCommandForTransferLength(pExecType, pDevice, pCdb, uiSize, &byTransferLen, &byRoopLen);
 
 					INT nLastSector = pDisc->PROTECT.pExtentPosForExe[n] + pDisc->PROTECT.pSectorSizeForExe[n] - 1;
 					if (bSecurom) {
-						if (!ExecReadCD(pExtArg, pDevice, pCdb, nLastSector, lpBuf, dwSize, _T(__FUNCTION__), __LINE__)) {
+						if (!ExecReadCD(pExtArg, pDevice, pCdb, nLastSector, lpBuf, uiSize, _T(__FUNCTION__), __LINE__)) {
 							continue;
 						}
 						OutputMainChannel(fileMainInfo, lpBuf, NULL, nLastSector, DISC_MAIN_DATA_SIZE);
@@ -2579,10 +2547,9 @@ BOOL ReadCDForCheckingExe(
 								, MAKEWORD(lpBuf[DISC_MAIN_DATA_SIZE - 2], lpBuf[DISC_MAIN_DATA_SIZE - 1]));
 						}
 						if (uiOfsOfSecuRomDll && uiOfsOfSecuRomDll < (UINT)pDisc->PROTECT.pDataLenForExe[n]) {
-							UINT uiPosOfSecuRomDll = uiOfsOfSecuRomDll / DISC_MAIN_DATA_SIZE;
-
-							INT n1stSector = (INT)(pDisc->PROTECT.pExtentPosForExe[n] + uiPosOfSecuRomDll);
-							if (!ExecReadCD(pExtArg, pDevice, pCdb, n1stSector, lpBuf, dwSize, _T(__FUNCTION__), __LINE__)) {
+							INT nPosOfSecuRomDll = (INT)(uiOfsOfSecuRomDll / DISC_MAIN_DATA_SIZE);
+							INT n1stSector = pDisc->PROTECT.pExtentPosForExe[n] + nPosOfSecuRomDll;
+							if (!ExecReadCD(pExtArg, pDevice, pCdb, n1stSector, lpBuf, uiSize, _T(__FUNCTION__), __LINE__)) {
 								continue;
 							}
 
@@ -2593,41 +2560,41 @@ BOOL ReadCDForCheckingExe(
 								UINT uiSizeOf16 = 0;
 								UINT uiSizeOf32 = 0;
 								UINT uiSizeOfNT = 0;
-								OutputMainChannel(fileMainInfo, lpBuf, _T("SecuROM Header from sector"), n1stSector, dwSize);
+								OutputMainChannel(fileMainInfo, lpBuf, _T("SecuROM Header from sector"), n1stSector, uiSize);
 								OutputSecuRomDllHeader(lpBuf, &uiOfsOf16, &uiOfsOf32, &uiOfsOfNT, &uiSizeOf16, &uiSizeOf32, &uiSizeOfNT);
 
 								OutputMainInfoLog(OUTPUT_DHYPHEN_PLUS_STR("Sintf16.dll [F:%s]"), _T(__FUNCTION__));
 								OutputMainChannel(fileMainInfo, lpBuf, NULL, n1stSector, DISC_MAIN_DATA_SIZE);
-								INT nOfsOf16dll = (INT)(uiOfsOf16 - uiOfsOfSecuRomDll) % DISC_MAIN_DATA_SIZE;
-								OutputSint16(lpBuf, nOfsOf16dll);
+								UINT uiOfsOf16dll = (uiOfsOf16 - uiOfsOfSecuRomDll) % DISC_MAIN_DATA_SIZE;
+								OutputSint16(lpBuf, uiOfsOf16dll);
 
-								dwSize = uiSizeOf32 + (DISC_MAIN_DATA_SIZE - uiSizeOf32 % DISC_MAIN_DATA_SIZE);
-								SetCommandForTransferLength(pExecType, pDevice, pCdb, dwSize, &byTransferLen, &byRoopLen);
-								UINT tmp = uiOfsOf32 / DISC_MAIN_DATA_SIZE;
-								INT n2ndSector = (INT)(pDisc->PROTECT.pExtentPosForExe[n] + tmp);
-								if (!ExecReadCD(pExtArg, pDevice, pCdb, n2ndSector, lpBuf, dwSize, _T(__FUNCTION__), __LINE__)) {
+								uiSize = uiSizeOf32 + (DISC_MAIN_DATA_SIZE - uiSizeOf32 % DISC_MAIN_DATA_SIZE);
+								SetCommandForTransferLength(pExecType, pDevice, pCdb, uiSize, &byTransferLen, &byRoopLen);
+								INT tmp = (INT)(uiOfsOf32 / DISC_MAIN_DATA_SIZE);
+								INT n2ndSector = pDisc->PROTECT.pExtentPosForExe[n] + tmp;
+								if (!ExecReadCD(pExtArg, pDevice, pCdb, n2ndSector, lpBuf, uiSize, _T(__FUNCTION__), __LINE__)) {
 									continue;
 								}
 
 								OutputMainInfoLog(OUTPUT_DHYPHEN_PLUS_STR("Sintf32.dll [F:%s]"), _T(__FUNCTION__));
-								OutputMainChannel(fileMainInfo, lpBuf, NULL, n2ndSector, dwSize);
-								INT nOfsOf32dll = (INT)(uiOfsOf32 - uiOfsOfSecuRomDll) % DISC_MAIN_DATA_SIZE;
-								OutputSint32(lpBuf, nOfsOf32dll, dwSize, FALSE);
+								OutputMainChannel(fileMainInfo, lpBuf, NULL, n2ndSector, uiSize);
+								UINT uiOfsOf32dll = (uiOfsOf32 - uiOfsOfSecuRomDll) % DISC_MAIN_DATA_SIZE;
+								OutputSint32(lpBuf, uiOfsOf32dll, uiSize, FALSE);
 
-								dwSize = uiSizeOfNT + (DISC_MAIN_DATA_SIZE - uiSizeOfNT % DISC_MAIN_DATA_SIZE);
-								SetCommandForTransferLength(pExecType, pDevice, pCdb, dwSize, &byTransferLen, &byRoopLen);
-								UINT tmp2 = uiOfsOfNT / DISC_MAIN_DATA_SIZE;
-								INT n3rdSector = (INT)(pDisc->PROTECT.pExtentPosForExe[n] + tmp2);
-								if (!ExecReadCD(pExtArg, pDevice, pCdb, n3rdSector, lpBuf, dwSize, _T(__FUNCTION__), __LINE__)) {
+								uiSize = uiSizeOfNT + (DISC_MAIN_DATA_SIZE - uiSizeOfNT % DISC_MAIN_DATA_SIZE);
+								SetCommandForTransferLength(pExecType, pDevice, pCdb, uiSize, &byTransferLen, &byRoopLen);
+								INT tmp2 = (INT)(uiOfsOfNT / DISC_MAIN_DATA_SIZE);
+								INT n3rdSector = pDisc->PROTECT.pExtentPosForExe[n] + tmp2;
+								if (!ExecReadCD(pExtArg, pDevice, pCdb, n3rdSector, lpBuf, uiSize, _T(__FUNCTION__), __LINE__)) {
 									continue;
 								}
 
 								OutputMainInfoLog(OUTPUT_DHYPHEN_PLUS_STR("SintfNT.dll [F:%s]"), _T(__FUNCTION__));
-								OutputMainChannel(fileMainInfo, lpBuf, NULL, n3rdSector, dwSize);
-								INT nOfsOfNTdll = (INT)(uiOfsOfNT - uiOfsOfSecuRomDll) % DISC_MAIN_DATA_SIZE;
-								OutputSintNT(lpBuf, nOfsOfNTdll, dwSize, FALSE);
+								OutputMainChannel(fileMainInfo, lpBuf, NULL, n3rdSector, uiSize);
+								UINT uiOfsOfNTdll = (uiOfsOfNT - uiOfsOfSecuRomDll) % DISC_MAIN_DATA_SIZE;
+								OutputSintNT(lpBuf, uiOfsOfNTdll, uiSize, FALSE);
 
-								dwSize = DISC_MAIN_DATA_SIZE;
+								uiSize = DISC_MAIN_DATA_SIZE;
 								SetCommandForTransferLength(pExecType, pDevice, pCdb, DISC_MAIN_DATA_SIZE, &byTransferLen, &byRoopLen);
 							}
 						}
@@ -2635,16 +2602,16 @@ BOOL ReadCDForCheckingExe(
 							BOOL bFound = FALSE;
 							for (INT j = 0; j < pDisc->PROTECT.pSectorSizeForExe[n]; j++) {
 								if (!ExecReadCD(pExtArg, pDevice, pCdb
-									, pDisc->PROTECT.pExtentPosForExe[n] + j, lpBuf, dwSize, _T(__FUNCTION__), __LINE__)) {
+									, pDisc->PROTECT.pExtentPosForExe[n] + j, lpBuf, uiSize, _T(__FUNCTION__), __LINE__)) {
 									continue;
 								}
-								for (UINT i = 0; i < dwSize - 8; i++) {
+								for (UINT i = 0; i < uiSize - 8; i++) {
 									if (IsSecuromDllSig(lpBuf, i)) {
-										LONG lSigPos = (LONG)(dwSize * j + i);
+										LONG lSigPos = (LONG)(uiSize * (UINT)j + i);
 										LONG lSigOfs = GetOfsOfSecuromDllSig(lpBuf, i);
 										if (lSigPos == lSigOfs) {
 											OutputSecuRomDllDescrambledHeader(lpBuf, i);
-											OutputMainChannel(fileMainInfo, lpBuf, _T("SecuROM Header (descrambled) from sector"), pDisc->PROTECT.pExtentPosForExe[n] + j, dwSize);
+											OutputMainChannel(fileMainInfo, lpBuf, _T("SecuROM Header (descrambled) from sector"), pDisc->PROTECT.pExtentPosForExe[n] + j, uiSize);
 											bFound = TRUE;
 											break;
 										}
@@ -2659,19 +2626,19 @@ BOOL ReadCDForCheckingExe(
 					else if (strcasestr(pDisc->PROTECT.pNameForExe[n], "SETUP.EXE")) {
 #ifdef _WIN32
 						for (INT i = pDisc->PROTECT.pExtentPosForExe[n] + 1; i < nLastSector; i++) {
-							if (!ExecReadCD(pExtArg, pDevice, pCdb, i, lpBuf, dwSize, _T(__FUNCTION__), __LINE__)) {
+							if (!ExecReadCD(pExtArg, pDevice, pCdb, i, lpBuf, uiSize, _T(__FUNCTION__), __LINE__)) {
 								continue;
 							}
 							
 							BOOL bFound = FALSE;
-							for (DWORD j = 0; j < dwSize - 8; j++) {
+							for (UINT j = 0; j < uiSize - 8; j++) {
 								if (!strncmp((LPCCH)&lpBuf[j], "WiseMain", 8)) {
 									OutputString(
 										"\nDetected Wise Installation: %" CHARWIDTH "s\n"
 										"Please wait until all files are extracted. This is needed to search protection\n"
 										, pDisc->PROTECT.pFullNameForExe[n]
 									);
-									OutputMainChannel(fileMainInfo, lpBuf, NULL, i, dwSize);
+									OutputMainChannel(fileMainInfo, lpBuf, NULL, i, uiSize);
 
 									_TCHAR szTmpPath[_MAX_PATH] = {};
 									if (!GetCurrentDirectory(SIZE_OF_ARRAY(szTmpPath), szTmpPath)) {
@@ -2689,7 +2656,7 @@ BOOL ReadCDForCheckingExe(
 										CONST INT nStrSize = _MAX_PATH * 2;
 										_TCHAR str[nStrSize] = {};
 										_sntprintf(str, nStrSize,
-											_T("\"\"%s\" \"%s\" \"%s\"\" > NUL")
+											_T("\"\"%s\" \"%" CHARWIDTH "s\" \"%s\"\" > NUL")
 											, szPathWise, FullPathWithDrive, szTmpPath);
 										_tsystem(str);
 										ProcessDirectory(pExtArg, pDisc, szTmpPath, FILE_SEARCH);
@@ -2709,7 +2676,9 @@ BOOL ReadCDForCheckingExe(
 					}
 				}
 				else if (IsImageSig(&lpBuf[pIDh->e_lfanew], IMAGE_OS2_SIGNATURE)) {
-					OutputFsImageOS2Header((PIMAGE_OS2_HEADER)&lpBuf[pIDh->e_lfanew]);
+					IMAGE_OS2_HEADER IOH = {};
+					memcpy(&IOH, lpBuf + pIDh->e_lfanew, sizeof(IOH));
+					OutputFsImageOS2Header(&IOH);
 				}
 				else if (IsImageSig(&lpBuf[pIDh->e_lfanew], IMAGE_OS2_SIGNATURE_LE)) {
 					// TODO
@@ -2731,7 +2700,7 @@ BOOL ReadCDForCheckingExe(
 	return bRet;
 }
 
-BOOL ReadCDForSegaDisc(
+static BOOL ReadCDForSegaDisc(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice
 ) {
@@ -2750,7 +2719,7 @@ BOOL ReadCDForSegaDisc(
 	return TRUE;
 }
 
-BOOL ReadCDForCheckingPsxRegion(
+static BOOL ReadCDForCheckingPsxRegion(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice
 ) {
@@ -2778,7 +2747,7 @@ BOOL ReadCDForCheckingPsxRegion(
 	return FALSE;
 }
 
-VOID ReadCDForScanningPsxAntiMod(
+static VOID ReadCDForScanningPsxAntiMod(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
 	PDISC pDisc
@@ -2851,7 +2820,7 @@ VOID ReadCDForScanningPsxAntiMod(
 	return;
 }
 
-BOOL ReadCDForScanningProtectViaSector(
+static BOOL ReadCDForScanningProtectViaSector(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
 	PDISC pDisc
@@ -2996,7 +2965,7 @@ BOOL ReadCDForCheckingSecuROM(
 							return FALSE;
 						}
 						AlignRowSubcode(pDiscPerSector->subcode.current, pDiscPerSector->data.current + pDevice->TRANSFER.uiBufSubOffset);
-						WORD reCalcCrc16 = (WORD)GetCrc16CCITT(10, &pDiscPerSector->subcode.current[12]);
+						WORD reCalcCrc16 = GetCrc16CCITT(10, &pDiscPerSector->subcode.current[12]);
 						WORD reCalcXorCrc16 = (WORD)(reCalcCrc16 ^ 0x0080);
 						if (pDiscPerSector->subcode.current[22] == HIBYTE(reCalcXorCrc16) &&
 							pDiscPerSector->subcode.current[23] == LOBYTE(reCalcXorCrc16)) {
@@ -3026,7 +2995,7 @@ BOOL ReadCDForCheckingSecuROM(
 	return TRUE;
 }
 
-BOOL ExecCheckingByteOrder(
+static BOOL ExecCheckingByteOrder(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
 	CDFLAG::_READ_CD::_ERROR_FLAGS c2,

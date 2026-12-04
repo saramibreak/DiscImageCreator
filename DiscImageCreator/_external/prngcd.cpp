@@ -14,6 +14,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 */
 
 // #include "stdio.h"
+#include "prngcd.h"
 unsigned char scrambled_table[2352];
 
 // int main()

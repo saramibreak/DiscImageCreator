@@ -37,24 +37,24 @@ VOID OutputFsImageSectionHeader(
 
 VOID OutputExportDirectory(
 	LPBYTE lpBuf,
-	DWORD dwBufSize,
-	DWORD dwExportVirtualAddress,
-	DWORD dwOfs
+	size_t stBufSize,
+	UINT uiExportVirtualAddress,
+	UINT uiOfs
 );
 
 VOID OutputImportDirectory(
 	LPBYTE lpBuf,
-	DWORD dwBufSize,
-	DWORD dwImportVirtualAddress,
-	DWORD dwOfs
+	size_t stBufSize,
+	UINT uiImportVirtualAddress,
+	UINT uiOfs
 );
 
 VOID OutputResourceDirectory(
 	LPBYTE lpBuf,
-	DWORD dwBufSize,
-	DWORD dwResourceVirtualAddress,
-	DWORD dwOfs,
-	DWORD dwOfsToDir,
+	size_t stBufSize,
+	UINT uiResourceVirtualAddress,
+	UINT uiOfs,
+	UINT uiOfsToDir,
 	LPWCH lpwszFileVer,
 	_TCHAR* pTab
 );
@@ -76,19 +76,19 @@ VOID OutputSecuRomDllHeader(
 
 VOID OutputSint16(
 	LPBYTE lpBuf,
-	INT nOfsOf16dll
+	UINT uiOfsOf16dll
 );
 
 VOID OutputSint32(
 	LPBYTE lpBuf,
-	INT nOfsOf32dll,
+	UINT uiOfsOf32dll,
 	DWORD dwSize,
 	BOOL bDummy
 );
 
 VOID OutputSintNT(
 	LPBYTE lpBuf,
-	INT nOfsOfNTdll,
+	UINT uiOfsOfNTdll,
 	DWORD dwSize,
 	BOOL bDummy
 );

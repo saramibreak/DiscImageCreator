@@ -794,7 +794,7 @@ BOOL IsValidProtectedSector(
 	return bRet;
 }
 
-BOOL IsSafeDiscErrorNum(
+static BOOL IsSafeDiscErrorNum(
 	UINT uiErrorNum
 ) {
 	BOOL bRet = FALSE;
@@ -1169,7 +1169,7 @@ BOOL IsValidSubQTrack(
 	BOOL bRet = TRUE;
 	if (pDiscPerSector->subch.prev.byAdr == ADR_ENCODES_CURRENT_POSITION &&
 		pDiscPerSector->subch.prev.byTrackNum != pDiscPerSector->subch.current.byTrackNum) {
-		if (pDiscPerSector->subch.prev.byTrackNum + 2 <= pDiscPerSector->subch.current.byTrackNum) {
+		if (pDiscPerSector->subch.prev.byTrackNum + 2U <= pDiscPerSector->subch.current.byTrackNum) {
 			s_lineNum = __LINE__;
 			return FALSE;
 		}
@@ -1183,7 +1183,7 @@ BOOL IsValidSubQTrack(
 			}
 		}
 		else {
-			if (pDiscPerSector->subch.prev.byTrackNum + 1 == pDiscPerSector->subch.current.byTrackNum) {
+			if (pDiscPerSector->subch.prev.byTrackNum + 1U == pDiscPerSector->subch.current.byTrackNum) {
 				if (*pExecType != swap && nLBA != pDisc->SCSI.lp1stLBAListOnToc[pDiscPerSector->byTrackNum]) {
 					// Super CD-ROM^2 Taiken Soft Shuu (Japan)
 					// LBA[139289, 0x22019], Audio, 2ch, Copy NG, Pre-emphasis No, Track[16], Idx[01], RMSF[01:19:00], AMSF[30:59:14], RtoW[0, 0, 0, 0]
@@ -1229,7 +1229,7 @@ BOOL IsValidSubQTrack(
 									}
 									else {
 										OutputSubInfoWithLBALog(
-											"This track num is maybe incorrect. Could you try /s 2 option [L:%d]\n", nLBA, pDiscPerSector->byTrackNum, (INT)__LINE__);
+											"This track num is maybe incorrect. Could you try /s 2 option [L:%d]\n", nLBA, pDiscPerSector->byTrackNum, __LINE__);
 									}
 								}
 								else {
@@ -1247,7 +1247,7 @@ BOOL IsValidSubQTrack(
 									}
 									else {
 										OutputSubInfoWithLBALog(
-											"This track num is maybe incorrect. Could you try /s 2 option [L:%d]\n", nLBA, pDiscPerSector->byTrackNum, (INT)__LINE__);
+											"This track num is maybe incorrect. Could you try /s 2 option [L:%d]\n", nLBA, pDiscPerSector->byTrackNum, __LINE__);
 									}
 								}
 							}
@@ -1314,7 +1314,7 @@ BOOL IsValidSubQTrack(
 			s_lineNum = __LINE__;
 			return FALSE;
 		}
-		else if (pDiscPerSector->subch.prevPrev.byTrackNum + 2 <= pDiscPerSector->subch.current.byTrackNum ||
+		else if (pDiscPerSector->subch.prevPrev.byTrackNum + 2U <= pDiscPerSector->subch.current.byTrackNum ||
 			pDiscPerSector->subch.prevPrev.byTrackNum == 110) {
 			s_lineNum = __LINE__;
 			return FALSE;
@@ -1323,7 +1323,7 @@ BOOL IsValidSubQTrack(
 	return bRet;
 }
 
-BOOL IsValidBCD(
+static BOOL IsValidBCD(
 	BYTE bySrc
 ) {
 	if (((bySrc >> 4) & 0x0f) > 9) {
@@ -1539,8 +1539,9 @@ BOOL ContainsC2Error(
 					bRet = RETURNED_EXIST_C2_ERROR;
 					(*lpuiC2errorNum)++;
 					if (bOutputLog) {
-						aC2ErrPosBuf[nC2ErrPosCnt++] = (INT)uiC2ErrorPos * 8 + n;
-						OutputC2ErrorLog("%x, ", uiC2ErrorPos * 8 + n);
+						CONST INT nC2ErrorPos = (INT)uiC2ErrorPos * 8 + n;
+						aC2ErrPosBuf[nC2ErrPosCnt++] = nC2ErrorPos;
+						OutputC2ErrorLog("%x, ", (UINT)nC2ErrorPos);
 						bErr = TRUE;
 					}
 				}
@@ -1569,7 +1570,11 @@ BOOL AnalyzeIfoFile(
 	PDISC pDisc
 ) {
 	BOOL bRet = TRUE;
+#ifdef _WIN32
 	CONST size_t bufSize = 40;
+#else
+	CONST size_t bufSize = SIZE_OF_ARRAY(pDevice->drivepath) + 32;
+#endif
 	_TCHAR szBuf[bufSize] = {};
 #ifdef _WIN32
 	_sntprintf(szBuf, bufSize, _T("%c:\\VIDEO_TS\\VIDEO_TS.IFO"), pDevice->byDriveLetter);
@@ -1622,9 +1627,9 @@ BOOL AnalyzeIfoFile(
 
 			for (WORD w = 1; w <= wNumOfTitleSets; w++) {
 #ifdef _WIN32
-				_sntprintf(szBuf, bufSize, _T("%c:\\VIDEO_TS\\VTS_%.02d_0.IFO"), pDevice->byDriveLetter, w);
+				_sntprintf(szBuf, bufSize, _T("%c:\\VIDEO_TS\\VTS_%02d_0.IFO"), pDevice->byDriveLetter, w);
 #else
-				_sntprintf(szBuf, bufSize, _T("%s/VIDEO_TS/VTS_%.02d_0.IFO"), pDevice->drivepath, w);
+				_sntprintf(szBuf, bufSize, _T("%s/VIDEO_TS/VTS_%02d_0.IFO"), pDevice->drivepath, w);
 #endif
 				if (PathFileExists(szBuf)) {
 					FILE* fpVts = CreateOrOpenFile(szBuf, NULL, NULL, szFnameAndExt, NULL, _T(".IFO"), _T("rb"), 0, 0);

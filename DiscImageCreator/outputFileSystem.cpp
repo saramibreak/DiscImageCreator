@@ -17,9 +17,10 @@
 #include "convert.h"
 #include "get.h"
 #include "output.h"
+#include "outputFileSystem.h"
 #include "_external/NonStandardFunction.h"
 
-VOID OutputFsBootRecord(
+static VOID OutputFsBootRecord(
 	LPBYTE lpBuf
 ) {
 	OutputVolDescLog(
@@ -119,7 +120,7 @@ VOID OutputFsDirectoryRecord(
 	CHAR strTmpFull[_MAX_PATH] = {};
 	// not upper and current directory
 	CONST UCHAR fileIdLen = (UCHAR)lpBuf[32];
-	CONST PUCHAR fileId = (CONST PUCHAR)&lpBuf[33];
+	CONST PUCHAR fileId = &lpBuf[33];
 	CONST INT isDotOrDotDot =
 		(fileIdLen == 1 && (fileId[0] == 0x00 || fileId[0] == 0x01));
 
@@ -329,7 +330,7 @@ VOID OutputFsDirectoryRecord(
 	}
 }
 
-VOID OutputFsVolumeDescriptorDetail(
+static VOID OutputFsVolumeDescriptorDetail(
 	PEXT_ARG pExtArg,
 	PDISC pDisc,
 	LPBYTE lpBuf,
@@ -460,7 +461,7 @@ VOID OutputFsVolumeDescriptorDetail(
 	OutputVolDescLog("\n");
 }
 
-VOID OutputFsVolumePartitionDescriptor(
+static VOID OutputFsVolumePartitionDescriptor(
 	LPBYTE lpBuf
 ) {
 	CHAR str[2][32 + 1] = { {} };
@@ -708,30 +709,50 @@ VOID OutputFsFATLDirEntry(
 	LPUINT i,
 	_TCHAR* pTab
 ) {
-	WCHAR fnameW[_MAX_FNAME] = {};
+	BYTE fname16[260U * 2U] = {};
+	WCHAR fnameW[261] = {};
 	OutputVolDescLog("%s        LDIR_Ord: ", &pTab[0]);
-	if ((lpBuf[*i] & 0x40) == 0x40) {
-		INT nCnt = (lpBuf[*i] & 0x1f) - 1;
-		for (INT h = 0, j = 32 * nCnt, k = 0; h <= nCnt; h++, j -= 32, k += 13) {
-			memcpy(fnameW + k, (LPWCH)&lpBuf[1 + *i + j], 10);
-			memcpy(fnameW + 5 + k, (LPWCH)&lpBuf[14 + *i + j], 12);
-			memcpy(fnameW + 11 + k, (LPWCH)&lpBuf[28 + *i + j], 4);
+	const UINT order = lpBuf[*i] & 0x1fU;
+	if ((lpBuf[*i] & 0x40U) != 0 && order >= 1U && order <= 20U &&
+		*i <= UINT_MAX - 32U * order) {
+		for (UINT h = 0; h < order; h++) {
+			const UINT j = 32U * (order - 1U - h);
+			const UINT k = 26U * h;
+			memcpy(fname16 + k, lpBuf + *i + j + 1U, 10);
+			memcpy(fname16 + k + 10U, lpBuf + *i + j + 14U, 12);
+			memcpy(fname16 + k + 22U, lpBuf + *i + j + 28U, 4);
 			OutputVolDescLog("0x%02x ", lpBuf[*i + j]);
 		}
 		OutputVolDescLog("\n");
-		*i += 32 * ((lpBuf[*i] & 0x0f) - 1);
+		*i += 32U * (order - 1U);
+		size_t units = 0;
+		while (units < 13U * order && units < 255U) {
+			const UINT16 ch = ReadUtf16LE(fname16 + units * 2U);
+			if (ch == 0 || ch == 0xffffU) {
+				break;
+			}
+			units++;
+		}
+		if (!Utf16LEToWide(fname16, units, fnameW, SIZE_OF_ARRAY(fnameW))) {
+			OutputVolDescLog("Invalid UTF-16LE long file name\n");
+		}
 	}
 	else {
 		OutputVolDescLog("%#02x\n", lpBuf[*i]);
 	}
-	_TCHAR fname[_MAX_FNAME] = {};
+	_TCHAR fname[1041] = {};
 #ifndef UNICODE
-	if (!WideCharToMultiByte(CP_ACP, 0,
-		fnameW, (INT)wcslen(fnameW), fname, sizeof(fname), NULL, NULL)) {
+#ifdef _WIN32
+	const UINT codePage = CP_ACP;
+#else
+	const UINT codePage = CP_UTF8;
+#endif
+	if (!WideCharToMultiByte(codePage, 0,
+		fnameW, -1, fname, sizeof(fname), NULL, NULL)) {
 		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 	}
 #else
-	memcpy(fname, fnameW, sizeof(fname));
+	memcpy(fname, fnameW, sizeof(fnameW));
 #endif
 	OutputVolDescLog(
 		"%s       LDIR_Name: %s\n"
@@ -755,11 +776,11 @@ VOID OutputFsFATDirEntry(
 	_TCHAR fname[_MAX_FNAME] = {};
 #ifdef UNICODE
 	if (!MultiByteToWideChar(CP_ACP, 0,
-		(LPCSTR)&lpBuf[i], (INT)strlen((LPCSTR)&lpBuf[i]), fname, sizeof(fname))) {
+		(LPCSTR)&lpBuf[i], 11, fname, (INT)SIZE_OF_ARRAY(fname))) {
 		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 	}
 #else
-	memcpy(fname, &lpBuf[i], strlen((LPCSTR)&lpBuf[i]));
+	memcpy(fname, &lpBuf[i], 11);
 #endif
 	OutputVolDescLog(
 		"%s        DIR_Name: %.11s\n"
@@ -1056,23 +1077,47 @@ VOID OutputFsExFATDirectoryEntry0xc1(
 	INT i,
 	_TCHAR* pTab
 ) {
-	setlocale(LC_ALL, ".UTF8");
+	// Each entry contains exactly 15 UTF-16LE code units, not a C string.
+	if (i < 0 || i > (INT_MAX - 31) / 32) {
+		return;
+	}
+	const BYTE* src = lpBuf + i * 32 + 2;
+	size_t units = 0;
+	while (units < 15U && ReadUtf16LE(src + units * 2U) != 0) {
+		units++;
+	}
+	WCHAR fnameW[16] = {};
+	BOOL valid = Utf16LEToWide(src, units, fnameW, SIZE_OF_ARRAY(fnameW));
 	if (*bName1st) {
 		OutputVolDescLog(
 			"%sFile Name Directory Entry\n"
 			"%s\t                EntryType: %02x\n"
 			"%s\t    GeneralSecondaryFlags: %02x\n"
-			"%s\t                 FileName: %.15ls"
+			"%s\t                 FileName: "
 			, &pTab[0], &pTab[0], lpBuf[i * 32]
-			, &pTab[0], lpBuf[i * 32 + 1]
-			, &pTab[0], (LPCWSTR)&lpBuf[i * 32 + 2]
-		);
+			, &pTab[0], lpBuf[i * 32 + 1], &pTab[0]);
 		*bName1st = FALSE;
 	}
-	else {
-		OutputVolDescLog("%ls", (LPCWSTR)&lpBuf[i * 32 + 2]);
+#ifdef UNICODE
+	if (valid) {
+		OutputVolDescLog("%ls", fnameW);
 	}
-	setlocale(LC_ALL, "");
+#else
+	CHAR fname[61] = {};
+	if (valid && WideCharToMultiByte(CP_UTF8, 0, fnameW, -1,
+		fname, sizeof(fname), NULL, NULL)) {
+		OutputVolDescLog("%s", fname);
+	}
+	else {
+		valid = FALSE;
+	}
+#endif
+	if (!valid) {
+		// Preserve raw units when a surrogate pair spans two entries or is invalid.
+		for (size_t n = 0; n < units; n++) {
+			OutputVolDescLog("\\u%04x", (UINT)ReadUtf16LE(src + n * 2U));
+		}
+	}
 }
 
 // https://web.archive.org/web/20090307042249/http://developer.apple.com/documentation/mac/Devices/Devices-121.html
@@ -1134,7 +1179,7 @@ VOID OutputFsPartitionMap(
 	}
 }
 
-VOID GetMacTime(
+static VOID GetMacTime(
 	LPBYTE lpBuf,
 	time_t* lpuiTime,
 	_TCHAR* lpBufTime,
@@ -1151,7 +1196,7 @@ VOID GetMacTime(
 	}
 }
 
-VOID OutputFsExtentDataRecord(
+static VOID OutputFsExtentDataRecord(
 	LPBYTE lpBuf
 ) {
 	for (INT i = 0; i < 12; i += 4) {
@@ -1185,8 +1230,8 @@ VOID OutputFsMasterDirectoryBlocks(
 	*lpuiCatalogFileSize = MAKEUINT(MAKEWORD(lpBuf[81], lpBuf[80]), MAKEWORD(lpBuf[79], lpBuf[78]));
 	OutputVolDescWithLBALog2("Master Directory Blocks",
 		"\t                       volume signature: %04x\n"
-		"\t       date and time of volume creation: %ld (%s)\n"
-		"\t     date and time of last modification: %ld (%s)\n"
+		"\t       date and time of volume creation: %lld (%s)\n"
+		"\t     date and time of last modification: %lld (%s)\n"
 		"\t                      volume attributes: %04x\n"
 		"\t      number of files in root directory: %u\n"
 		"\t           first block of volume bitmap: %u\n"
@@ -1199,7 +1244,7 @@ VOID OutputFsMasterDirectoryBlocks(
 		"\t     number of unused allocation blocks: %u\n"
 		"\t                     volume name length: %u\n"
 		"\t                            volume name: %.*" CHARWIDTH "s\n"
-		"\t           date and time of last backup: %ld (%s)\n"
+		"\t           date and time of last backup: %lld (%s)\n"
 		"\t          volume backup sequence number: %u\n"
 		"\t                     volume write count: %u\n"
 		"\t   clump size for extents overflow file: %u\n"
@@ -1221,8 +1266,8 @@ VOID OutputFsMasterDirectoryBlocks(
 		"\t          size of extents overflow file: %u\n"
 		"\textent record for extents overflow file\n"
 		, nLBA, MAKEWORD(lpBuf[1], lpBuf[0])
-		, creationTime, szBufc
-		, modificationTime, szBufm
+		, (long long)creationTime, szBufc
+		, (long long)modificationTime, szBufm
 		, MAKEWORD(lpBuf[11], lpBuf[10])
 		, MAKEWORD(lpBuf[13], lpBuf[12])
 		, MAKEWORD(lpBuf[15], lpBuf[14])
@@ -1234,7 +1279,7 @@ VOID OutputFsMasterDirectoryBlocks(
 		, MAKEUINT(MAKEWORD(lpBuf[33], lpBuf[32]), MAKEWORD(lpBuf[31], lpBuf[30]))
 		, MAKEWORD(lpBuf[35], lpBuf[34])
 		, lpBuf[36], lpBuf[36], &lpBuf[37]
-		, lastTime, szBufl
+		, (long long)lastTime, szBufl
 		, MAKEWORD(lpBuf[69], lpBuf[68])
 		, MAKEUINT(MAKEWORD(lpBuf[73], lpBuf[72]), MAKEWORD(lpBuf[71], lpBuf[70]))
 		, MAKEUINT(MAKEWORD(lpBuf[77], lpBuf[76]), MAKEWORD(lpBuf[75], lpBuf[74]))
@@ -1277,7 +1322,7 @@ VOID OutputFsCatalogFiles(
 		"\t                parent directory ID: %u\n"
 		"\t           catalog node name length: %u\n"
 		"\t                  catalog node name: %.*" CHARWIDTH "s\n"
-		, nLBA, *lpOfs + nAdditionalOfs, *lpOfs + nAdditionalOfs, keyLength
+		, nLBA, (UINT)(*lpOfs + nAdditionalOfs), (UINT)(*lpOfs + nAdditionalOfs), keyLength
 		, MAKEUINT(MAKEWORD(lpBuf[5], lpBuf[4]), MAKEWORD(lpBuf[3], lpBuf[2]))
 		, lpBuf[6], lpBuf[6], &lpBuf[7]
 	);
@@ -1305,9 +1350,9 @@ VOID OutputFsCatalogFiles(
 			"\t                    directory flags: %u\n"
 			"\t                  directory valence: %u\n"
 			"\t                       directory ID: %u\n"
-			"\t          date and time of creation: %ld (%s)\n"
-			"\t date and time of last modification: %ld (%s)\n"
-			"\t       date and time of last backup: %ld (%s)\n"
+			"\t          date and time of creation: %lld (%s)\n"
+			"\t date and time of last modification: %lld (%s)\n"
+			"\t       date and time of last backup: %lld (%s)\n"
 			"\t                 Finder information\n"
 			"\t\t        folder's window rectangle: %016llX\n"
 			"\t\t                            flags: %04X\n"
@@ -1322,9 +1367,9 @@ VOID OutputFsCatalogFiles(
 			, MAKEWORD(lpBuf[ofs + 3], lpBuf[ofs + 2])
 			, MAKEWORD(lpBuf[ofs + 5], lpBuf[ofs + 4])
 			, MAKEUINT(MAKEWORD(lpBuf[ofs + 9], lpBuf[ofs + 8]), MAKEWORD(lpBuf[ofs + 7], lpBuf[ofs + 6]))
-			, creationTime, szBufc
-			, modificationTime, szBufm
-			, lastTime, szBufl
+			, (long long)creationTime, szBufc
+			, (long long)modificationTime, szBufm
+			, (long long)lastTime, szBufl
 			, MAKEUINT64(MAKEUINT(MAKEWORD(lpBuf[ofs + 29], lpBuf[ofs + 28]), MAKEWORD(lpBuf[ofs + 27], lpBuf[ofs + 26]))
 			, MAKEUINT(MAKEWORD(lpBuf[ofs + 25], lpBuf[ofs + 24]), MAKEWORD(lpBuf[ofs + 23], lpBuf[ofs + 22])))
 			, MAKEWORD(lpBuf[ofs + 31], lpBuf[ofs + 30])
@@ -1358,9 +1403,9 @@ VOID OutputFsCatalogFiles(
 			"\t first alloc. blk. of resource fork: %u\n"
 			"\t       logical EOF of resource fork: %u\n"
 			"\t      physical EOF of resource fork: %u\n"
-			"\t          date and time of creation: %ld (%s)\n"
-			"\t date and time of last modification: %ld (%s)\n"
-			"\t       date and time of last backup: %ld (%s)\n"
+			"\t          date and time of creation: %lld (%s)\n"
+			"\t date and time of last modification: %lld (%s)\n"
+			"\t       date and time of last backup: %lld (%s)\n"
 			"\t      additional Finder information\n"
 			"\t\t                          icon ID: %u\n"
 			"\t\t             script flag and code: %u\n"
@@ -1382,9 +1427,9 @@ VOID OutputFsCatalogFiles(
 			, MAKEWORD(lpBuf[ofs + 35], lpBuf[ofs + 34])
 			, MAKEUINT(MAKEWORD(lpBuf[ofs + 39], lpBuf[ofs + 38]), MAKEWORD(lpBuf[ofs + 37], lpBuf[ofs + 36]))
 			, MAKEUINT(MAKEWORD(lpBuf[ofs + 43], lpBuf[ofs + 42]), MAKEWORD(lpBuf[ofs + 41], lpBuf[ofs + 40]))
-			, creationTime, szBufc
-			, modificationTime, szBufm
-			, lastTime, szBufl
+			, (long long)creationTime, szBufc
+			, (long long)modificationTime, szBufm
+			, (long long)lastTime, szBufl
 			, MAKEWORD(lpBuf[ofs + 57], lpBuf[ofs + 56])
 			, lpBuf[ofs + 64]
 			, MAKEWORD(lpBuf[ofs + 67], lpBuf[ofs + 66])
@@ -1625,7 +1670,7 @@ VOID OutputFsPcfxSector(
 }
 
 // Start of ECMA-167
-VOID OutputFsRecordingDateAndTime(
+static VOID OutputFsRecordingDateAndTime(
 	LPCCH nest,
 	LPBYTE lpBuf
 ) {
@@ -1634,7 +1679,7 @@ VOID OutputFsRecordingDateAndTime(
 	SHORT nTime = sTime & 0xfff;
 
 	OutputVolDescLog(
-		"%s Date and Time: %u-%02u-%02uT%02u:%02u:%02u.%02u%02u%02u%+03d:%02d"
+		"%" CHARWIDTH "s Date and Time: %u-%02u-%02uT%02u:%02u:%02u.%02u%02u%02u%+03d:%02d"
 		, nest, MAKEWORD(lpBuf[2], lpBuf[3]), lpBuf[4], lpBuf[5], lpBuf[6], lpBuf[7], lpBuf[8], lpBuf[9], lpBuf[10], lpBuf[11], nTime / 60, nTime % 60);
 	if (cTimeZone == 0) {
 		OutputVolDescLog(" (UTC)\n");
@@ -1650,14 +1695,14 @@ VOID OutputFsRecordingDateAndTime(
 	}
 }
 
-VOID OutputFsRegid(
+static VOID OutputFsRegid(
 	LPCCH nest,
 	LPBYTE lpBuf
 ) {
 	OutputVolDescLog(
-		"%s            Flags: %u\n"
-		"%s       Identifier: %.23" CHARWIDTH "s\n"
-		"%sIdentifier Suffix: "
+		"%" CHARWIDTH "s            Flags: %u\n"
+		"%" CHARWIDTH "s       Identifier: %.23" CHARWIDTH "s\n"
+		"%" CHARWIDTH "sIdentifier Suffix: "
 		, nest, lpBuf[0]
 		, nest, &lpBuf[1]
 		, nest
@@ -1668,7 +1713,7 @@ VOID OutputFsRegid(
 	OutputVolDescLog("\n");
 }
 
-VOID OutputFsBootDescriptor(
+static VOID OutputFsBootDescriptor(
 	LPBYTE lpBuf
 ) {
 	OutputVolDescLog(OUTPUT_DHYPHEN_PLUS_STR("Architecture Type"));
@@ -1701,7 +1746,7 @@ VOID OutputFsBootDescriptor(
 	OutputVolDescLog("\n");
 }
 
-VOID OutputFsTerminatingExtendedAreaDescriptor(
+static VOID OutputFsTerminatingExtendedAreaDescriptor(
 	LPBYTE lpBuf
 ) {
 	OutputVolDescLog("\t     Structure Data: ");
@@ -1711,7 +1756,7 @@ VOID OutputFsTerminatingExtendedAreaDescriptor(
 	OutputVolDescLog("\n");
 }
 
-VOID OutputFsNSRDescriptor(
+static VOID OutputFsNSRDescriptor(
 	LPBYTE lpBuf
 ) {
 	OutputVolDescLog("\t     Structure Data: ");
@@ -1721,7 +1766,7 @@ VOID OutputFsNSRDescriptor(
 	OutputVolDescLog("\n");
 }
 
-VOID OutputFsBeginningExtendedAreaDescriptor(
+static VOID OutputFsBeginningExtendedAreaDescriptor(
 	LPBYTE lpBuf
 ) {
 	OutputVolDescLog("\t     Structure Data: ");
@@ -1731,7 +1776,7 @@ VOID OutputFsBeginningExtendedAreaDescriptor(
 	OutputVolDescLog("\n");
 }
 
-VOID OutputFsVolumeStructureDescriptorFormat(
+static VOID OutputFsVolumeStructureDescriptorFormat(
 	LPBYTE lpBuf,
 	INT nLBA
 ) {
@@ -1775,72 +1820,72 @@ VOID OutputFsVolumeRecognitionSequence(
 	}
 }
 
-VOID OutputFsCharspec(
+static VOID OutputFsCharspec(
 	LPCCH nest,
 	LPBYTE lpBuf
 ) {
 	OutputVolDescLog(
-		"%s       Character Set Type: %u\n"
-		"%sCharacter Set Information: %.63" CHARWIDTH "s\n"
+		"%" CHARWIDTH "s       Character Set Type: %u\n"
+		"%" CHARWIDTH "sCharacter Set Information: %.63" CHARWIDTH "s\n"
 		, nest, lpBuf[0]
 		, nest, &lpBuf[1]
 	);
 }
 
-VOID OutputFsExtentDescriptor(
+static VOID OutputFsExtentDescriptor(
 	LPCCH nest,
 	LPBYTE lpBuf
 ) {
 	OutputVolDescLog(
-		"%s  Extent Length: %u\n"
-		"%sExtent Location: %u\n"
+		"%" CHARWIDTH "s  Extent Length: %u\n"
+		"%" CHARWIDTH "sExtent Location: %u\n"
 		, nest, MAKEUINT(MAKEWORD(lpBuf[0], lpBuf[1]), MAKEWORD(lpBuf[2], lpBuf[3]))
 		, nest, MAKEUINT(MAKEWORD(lpBuf[4], lpBuf[5]), MAKEWORD(lpBuf[6], lpBuf[7]))
 	);
 }
 
-VOID OutputFsRecordedAddress(
+static VOID OutputFsRecordedAddress(
 	LPCCH nest,
 	LPBYTE lpBuf
 ) {
 	OutputVolDescLog(
-		"%s      Logical Block Number: %u\n"
-		"%sPartition Reference Number: %u\n"
+		"%" CHARWIDTH "s      Logical Block Number: %u\n"
+		"%" CHARWIDTH "sPartition Reference Number: %u\n"
 		, nest, MAKEUINT(MAKEWORD(lpBuf[0], lpBuf[1]), MAKEWORD(lpBuf[2], lpBuf[3]))
 		, nest, MAKEWORD(lpBuf[4], lpBuf[5])
 	);
 }
 
-VOID OutputFsShortAllocationDescriptor(
+static VOID OutputFsShortAllocationDescriptor(
 	LPCCH nest,
 	LPBYTE lpBuf
 ) {
 	OutputVolDescLog(
-		"%s  Extent Length: %u\n"
-		"%s          Flags: %d\n"
-		"%sExtent Position: %u\n"
+		"%" CHARWIDTH "s  Extent Length: %u\n"
+		"%" CHARWIDTH "s          Flags: %d\n"
+		"%" CHARWIDTH "sExtent Position: %u\n"
 		, nest, MAKEUINT(MAKEWORD(lpBuf[0], lpBuf[1]), MAKEWORD(lpBuf[2], lpBuf[3] & 0x3f))
 		, nest, lpBuf[3] & 0xc0
 		, nest, MAKEUINT(MAKEWORD(lpBuf[4], lpBuf[5]), MAKEWORD(lpBuf[6], lpBuf[3]))
 	);
 }
 
-VOID OutputFsLongAllocationDescriptor(
+static VOID OutputFsLongAllocationDescriptor(
 	LPCCH nest,
 	LPBYTE lpBuf
 ) {
 #if 0
 	OutputVolDescLog(
-		"%sExtent Length: %u\n"
-		"\t%s    Flags: %d\n"
-		"\t%sExtent Location\n"
+		"%" CHARWIDTH "sExtent Length: %u\n"
+		"\t%" CHARWIDTH "s    Flags: %d\n"
+		"\t%" CHARWIDTH "sExtent Location\n"
 		, nest, MAKEUINT(MAKEWORD(lpBuf[0], lpBuf[1]), MAKEWORD(lpBuf[2], lpBuf[3] & 0x7f))
 		, nest, lpBuf[3] & 0x80, nest
 	);
 #else
 	OutputVolDescLog(
-		"%s     Extent Length: %u\n"
-		"%s   Extent Location\n"
+		"%" CHARWIDTH "s     Extent Length: %u\n"
+		"%" CHARWIDTH "s   Extent Location\n"
 		, nest, MAKEUINT(MAKEWORD(lpBuf[0], lpBuf[1]), MAKEWORD(lpBuf[2], lpBuf[3]))
 		, nest
 	);
@@ -1848,27 +1893,27 @@ VOID OutputFsLongAllocationDescriptor(
 	OutputFsRecordedAddress(nest, lpBuf + 4);
 
 	OutputVolDescLog(
-		"%sImplementation Use\n"
-		"\t%s         Flags: %u\n"
-		"\t%s     Unique Id: %u\n"
+		"%" CHARWIDTH "sImplementation Use\n"
+		"\t%" CHARWIDTH "s         Flags: %u\n"
+		"\t%" CHARWIDTH "s     Unique Id: %u\n"
 		, nest, nest, MAKEWORD(lpBuf[10], lpBuf[11])
 		, nest, MAKEUINT(MAKEWORD(lpBuf[12], lpBuf[13]), MAKEWORD(lpBuf[14], lpBuf[15]))
 	);
 }
 
-VOID OutputFsDescriptorTag(
+static VOID OutputFsDescriptorTag(
 	LPCCH nest,
 	LPBYTE lpBuf
 ) {
 	OutputVolDescLog(
-		"%s           Descriptor Tag\n"
-		"\t%s       Tag Identifier: %u\n"
-		"\t%s   Descriptor Version: %u\n"
-		"\t%s         Tag Checksum: %u\n"
-		"\t%s    Tag Serial Number: %u\n"
-		"\t%s       Descriptor CRC: %04x\n"
-		"\t%sDescriptor CRC Length: %u\n"
-		"\t%s         Tag Location: %u\n"
+		"%" CHARWIDTH "s           Descriptor Tag\n"
+		"\t%" CHARWIDTH "s       Tag Identifier: %u\n"
+		"\t%" CHARWIDTH "s   Descriptor Version: %u\n"
+		"\t%" CHARWIDTH "s         Tag Checksum: %u\n"
+		"\t%" CHARWIDTH "s    Tag Serial Number: %u\n"
+		"\t%" CHARWIDTH "s       Descriptor CRC: %04x\n"
+		"\t%" CHARWIDTH "sDescriptor CRC Length: %u\n"
+		"\t%" CHARWIDTH "s         Tag Location: %u\n"
 		, nest, nest, MAKEWORD(lpBuf[0], lpBuf[1])
 		, nest, MAKEWORD(lpBuf[2], lpBuf[3])
 		, nest, lpBuf[4]
@@ -1879,7 +1924,7 @@ VOID OutputFsDescriptorTag(
 	);
 }
 
-VOID OutputFsFileEntry(
+static VOID OutputFsFileEntry(
 	LPBYTE lpBuf
 ) {
 	OutputVolDescLog(
@@ -2084,7 +2129,7 @@ VOID OutputFsFileEntry(
 	//		, MAKEWORD(lpBuf[176 + L_EA + 6], lpBuf[176 + L_EA + 7]));
 }
 
-VOID OutputFsFileIdentifierDescriptor(
+static VOID OutputFsFileIdentifierDescriptor(
 	LPBYTE lpBuf
 ) {
 	UINT uiOfs = 0;
@@ -2105,28 +2150,28 @@ VOID OutputFsFileIdentifierDescriptor(
 		"\t          Implementation Use:\n"
 		, L_IU
 	);
-	for (UINT i = 38 + uiOfs; i < 38 + L_IU + uiOfs; i++) {
+	for (UINT i = 38U + uiOfs; i < 38U + L_IU + uiOfs; i++) {
 		OutputVolDescLog(" %02x", lpBuf[i]);
 	}
 	OutputVolDescLog("\tFile Identifier: ");
-	for (UINT i = 38 + L_IU + uiOfs; i < 38 + L_IU + L_FI + uiOfs; i++) {
+	for (UINT i = 38U + L_IU + uiOfs; i < 38U + L_IU + L_FI + uiOfs; i++) {
 		OutputVolDescLog("%c", lpBuf[i]);
 	}
 	OutputVolDescLog("\n\n");
-	uiOfs += 38 + L_IU + L_FI;
-	uiOfs += 4 - (uiOfs % 4);
+	uiOfs += 38U + L_IU + L_FI;
+	uiOfs += (4U - uiOfs % 4U) % 4U;
 	// todo: call SPTI for nest
 //	} while (uiOfs < uiExtLen);
 }
 
-VOID ConvUTF16toUTF8(
+static VOID ConvUTF16toUTF8(
 	LPCCH nest,
 	BYTE byFlag,
 	LPBYTE pIn,
 	INT nInSize,
 	WCHAR* pWOut
 ) {
-	OutputVolDescLog("%sCompression ID: %02u, ", nest, byFlag);
+	OutputVolDescLog("%" CHARWIDTH "sCompression ID: %02u, ", nest, byFlag);
 	if (byFlag == 16) {
 		for (INT i = 0, j = 0; i < nInSize; i++, j += 2) {
 			pWOut[i] = (WCHAR)((pIn[j] << 8) | (pIn[j + 1]));
@@ -2134,7 +2179,7 @@ VOID ConvUTF16toUTF8(
 	}
 }
 
-VOID OutputFsFileSetDescriptor(
+static VOID OutputFsFileSetDescriptor(
 	LPBYTE lpBuf,
 	PUDF pUdf
 ) {
@@ -2211,7 +2256,7 @@ VOID OutputFsFileSetDescriptor(
 	OutputFsLongAllocationDescriptor("\t\t                       ", lpBuf + 464);
 }
 
-VOID OutputFsLogicalVolumeIntegrityDescriptor(
+static VOID OutputFsLogicalVolumeIntegrityDescriptor(
 	LPBYTE lpBuf
 ) {
 	OutputFsRecordingDateAndTime("\t         Recording", lpBuf + 16);
@@ -2273,14 +2318,14 @@ VOID OutputFsLogicalVolumeIntegrityDescriptor(
 	}
 }
 
-VOID OutputFsTerminatingDescriptor(
+static VOID OutputFsTerminatingDescriptor(
 	LPBYTE lpBuf
 ) {
 	// all reserved byte
 	UNREFERENCED_PARAMETER(lpBuf);
 }
 
-VOID OutputFsUnallocatedSpaceDescriptor(
+static VOID OutputFsUnallocatedSpaceDescriptor(
 	LPBYTE lpBuf
 ) {
 	UINT N_AD =
@@ -2298,7 +2343,7 @@ VOID OutputFsUnallocatedSpaceDescriptor(
 	}
 }
 
-VOID OutputFsLogicalVolumeDescriptor(
+static VOID OutputFsLogicalVolumeDescriptor(
 	LPBYTE lpBuf,
 	PUDF pUdf
 ) {
@@ -2395,7 +2440,7 @@ VOID OutputFsLogicalVolumeDescriptor(
 	}
 }
 
-VOID OutputFsPartitionDescriptor(
+static VOID OutputFsPartitionDescriptor(
 	LPBYTE lpBuf,
 	PUDF pUdf
 ) {
@@ -2476,7 +2521,7 @@ VOID OutputFsPartitionDescriptor(
 	OutputVolDescLog("\n");
 }
 
-VOID OutputFsImplementationUseVolumeDescriptor(
+static VOID OutputFsImplementationUseVolumeDescriptor(
 	LPBYTE lpBuf
 ) {
 	OutputVolDescLog(
@@ -2531,7 +2576,7 @@ VOID OutputFsImplementationUseVolumeDescriptor(
 	OutputVolDescLog("\n");
 }
 
-VOID OutputFsVolumeDescriptorPointer(
+static VOID OutputFsVolumeDescriptorPointer(
 	LPBYTE lpBuf
 ) {
 	OutputVolDescLog(
@@ -2542,7 +2587,7 @@ VOID OutputFsVolumeDescriptorPointer(
 	OutputFsExtentDescriptor("\t\t", lpBuf + 20);
 }
 
-VOID OutputFsAnchorVolumeDescriptorPointer(
+static VOID OutputFsAnchorVolumeDescriptorPointer(
 	LPBYTE lpBuf,
 	PUDF pUdf
 ) {
@@ -2554,7 +2599,7 @@ VOID OutputFsAnchorVolumeDescriptorPointer(
 	OutputFsExtentDescriptor("\t\t                      ", lpBuf + 24);
 }
 
-VOID OutputFsPrimaryVolumeDescriptorForUDF(
+static VOID OutputFsPrimaryVolumeDescriptorForUDF(
 	LPBYTE lpBuf
 ) {
 	OutputVolDescLog(

@@ -30,7 +30,7 @@ WORD GetCrc16CCITT(
 VOID GetCrc32(
 	LPDWORD crc,
 	LPBYTE lpBuf,
-	DWORD dwSize
+	INT nSize
 );
 
 VOID CalcInit(

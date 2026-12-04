@@ -51,7 +51,7 @@ BOOL ReadXBOXDirectoryRecord(
 BOOL ReadXBOXFileSystem(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
-	DWORD dwStartLBA
+	UINT uiStartLBA
 );
 
 BOOL ReadNintendoFileSystem(

@@ -18,7 +18,7 @@
 #include "forwardDeclaration.h"
 
 #if defined(__linux__)
-#include "defineForLinux.h"
+#include "_compat/winCompat.h"
 #endif
 
 #define CD_DRIVE_MAX_SPEED	(72)
@@ -92,7 +92,7 @@ BOOL SendKey(
 	PDEVICE pDevice,
 	BYTE agid,
 	BYTE keyFormat,
-	LPBYTE key,
+	CONST BYTE* key,
 	WORD keyLength
 );
 
@@ -115,7 +115,7 @@ BOOL SetDiscSpeed(
 BOOL SetStreaming(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
-	DWORD dwDiscSpeedNum
+	UINT uiDiscSpeedNum
 );
 
 BOOL SetSpeedRead(
@@ -141,14 +141,14 @@ BOOL ReadCacheForLgAsus(
 
 BOOL Ps3DriveSpecificE0(
 	PDEVICE pDevice,
-	LPBYTE header,
+	CONST BYTE* header,
 	LPBYTE payload,
 	DWORD dwPayloadSize
 );
 
 BOOL Ps3DriveSpecificE1(
 	PDEVICE pDevice,
-	LPBYTE header,
+	CONST BYTE* header,
 	LPBYTE payload,
 	DWORD dwPayloadSize
 );

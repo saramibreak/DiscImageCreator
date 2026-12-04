@@ -71,7 +71,7 @@ static void SetDiskGeometryForLinux(
 #endif
 
 // ref: http://www.ioctls.net/
-BOOL DiskGetMediaTypes(
+static BOOL DiskGetMediaTypes(
 	PDEVICE pDevice,
 	PDISC pDisc,
 	PDWORD64 pDiskSize
@@ -95,9 +95,9 @@ BOOL DiskGetMediaTypes(
 	if (bRet) {
 		OutputDiscLog("CurrentMediaType\n");
 		OutputDiskGeometry(geom, 1);
-		*pDiskSize = geom[0].Cylinders.u.LowPart *
+		*pDiskSize = (UINT64)geom[0].Cylinders.QuadPart *
 			geom[0].TracksPerCylinder * geom[0].SectorsPerTrack * geom[0].BytesPerSector;
-		pDisc->dwBytesPerSector = geom[0].BytesPerSector;
+		pDisc->uiBytesPerSector = geom[0].BytesPerSector;
 	}
 	return bRet;
 #elif defined(__linux__)
@@ -122,7 +122,7 @@ BOOL DiskGetMediaTypes(
 		"CurrentMediaType\n");
 	OutputDiskGeometry(&geom, 1);
 	*pDiskSize = u64DiskSize;
-	pDisc->dwBytesPerSector = (DWORD)nSectorSize;
+	pDisc->uiBytesPerSector = (UINT)nSectorSize;
 	return TRUE;
 #else
 	// Floppy/disk dumping via disk-geometry ioctls is not supported on this
@@ -134,11 +134,12 @@ BOOL DiskGetMediaTypes(
 #endif
 }
 
-BOOL StorageGetMediaTypesEx(
+static BOOL StorageGetMediaTypesEx(
 	PDEVICE pDevice,
 	PDISC pDisc,
 	PDWORD64 pDiskSize
 ) {
+#if defined(_WIN32)
 	GET_MEDIA_TYPES mediaTypes = {};
 	DWORD dwReturned = 0;
 	BOOL bRet = DeviceIoControl(pDevice->hDevice,
@@ -151,80 +152,84 @@ BOOL StorageGetMediaTypesEx(
 	}
 
 	size_t geomSize = sizeof(DISK_GEOMETRY_EX) + sizeof(DISK_PARTITION_INFO) + sizeof(DISK_DETECTION_INFO);
-	LPBYTE lpBuf = (LPBYTE)calloc(geomSize, sizeof(BYTE));
-	if (!lpBuf) {
+	PDISK_GEOMETRY_EX pGeom = static_cast<PDISK_GEOMETRY_EX>(calloc(1, geomSize));
+	if (!pGeom) {
 		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 		return FALSE;
 	}
 	bRet = DeviceIoControl(pDevice->hDevice, IOCTL_DISK_GET_DRIVE_GEOMETRY_EX,
-		NULL, 0, lpBuf, (DWORD)geomSize, &dwReturned, 0);
+		NULL, 0, pGeom, (DWORD)geomSize, &dwReturned, 0);
 	if (bRet) {
-		PDISK_GEOMETRY_EX pGeom = (PDISK_GEOMETRY_EX)lpBuf;
-//		OutputDiscLog(OUTPUT_DHYPHEN_PLUS_STR("DISK_GEOMETRY"));
-//		OutputDiskGeometry((PDISK_GEOMETRY)lpBuf, 1);
 		OutputDiskGeometryEx(pGeom);
 		*pDiskSize = (DWORD64)pGeom->DiskSize.QuadPart;
-		pDisc->dwBytesPerSector = pGeom->Geometry.BytesPerSector;
+		pDisc->uiBytesPerSector = pGeom->Geometry.BytesPerSector;
 	}
+	FreeAndNull(pGeom);
 	return bRet;
+#else
+	UNREFERENCED_PARAMETER(pDevice);
+	UNREFERENCED_PARAMETER(pDisc);
+	UNREFERENCED_PARAMETER(pDiskSize);
+	return FALSE;
+#endif
 }
 
-BOOL Read10(
+static BOOL Read10(
 	PEXT_ARG pExtArg, 
 	PDEVICE pDevice,
 	PDISC pDisc,
 	LPCTSTR szFnameAndExt,
 	LPBYTE lpBuf,
-	DWORD dwBlkSize,
+	UINT uiBlkSize,
 	FILE* fp,
 	PHASH pHash
 ) {
 	CDB::_CDB10 cdb = {};
 	cdb.OperationCode = SCSIOP_READ;
-	DWORD dwTransferLen = pDevice->dwMaxTransferLength / pDisc->dwBytesPerSector;
-	if (dwTransferLen > 0xffff) {
-		dwTransferLen = 0xffff;
+	UINT uiTransferLen = pDevice->uiMaxTransferLength / pDisc->uiBytesPerSector;
+	if (uiTransferLen > 0xffff) {
+		uiTransferLen = 0xffff;
 	}
-	cdb.TransferBlocksMsb = (UCHAR)(dwTransferLen >> 8);
-	cdb.TransferBlocksLsb = (UCHAR)dwTransferLen;
+	cdb.TransferBlocksMsb = (UCHAR)(uiTransferLen >> 8);
+	cdb.TransferBlocksLsb = (UCHAR)uiTransferLen;
 
 	BYTE byScsiStatus = 0;
 	CalcInit(pExtArg, &pHash->pHashChunk[pHash->uiIndex]);
 
-	for (DWORD dwLBA = 0; dwLBA < dwBlkSize; dwLBA += dwTransferLen) {
-		if (dwTransferLen > (DWORD)(dwBlkSize - dwLBA)) {
-			dwTransferLen = (DWORD)(dwBlkSize - dwLBA);
-			cdb.TransferBlocksMsb = (UCHAR)(dwTransferLen >> 8);
-			cdb.TransferBlocksLsb = (UCHAR)dwTransferLen;
+	for (UINT uiLBA = 0; uiLBA < uiBlkSize; uiLBA += uiTransferLen) {
+		if (uiTransferLen > uiBlkSize - uiLBA) {
+			uiTransferLen = uiBlkSize - uiLBA;
+			cdb.TransferBlocksMsb = (UCHAR)(uiTransferLen >> 8);
+			cdb.TransferBlocksLsb = (UCHAR)uiTransferLen;
 		}
-		cdb.LogicalBlockByte0 = (UCHAR)(dwLBA >> 24);
-		cdb.LogicalBlockByte1 = (UCHAR)(dwLBA >> 16);
-		cdb.LogicalBlockByte2 = (UCHAR)(dwLBA >> 8);
-		cdb.LogicalBlockByte3 = (UCHAR)dwLBA;
+		cdb.LogicalBlockByte0 = (UCHAR)(uiLBA >> 24);
+		cdb.LogicalBlockByte1 = (UCHAR)(uiLBA >> 16);
+		cdb.LogicalBlockByte2 = (UCHAR)(uiLBA >> 8);
+		cdb.LogicalBlockByte3 = (UCHAR)uiLBA;
 		if (!ScsiPassThroughDirect(NULL, pDevice, &cdb, CDB10GENERIC_LENGTH, lpBuf,
-			SCSI_XFER_IN, pDisc->dwBytesPerSector * dwTransferLen, &byScsiStatus, _T(__FUNCTION__), __LINE__, TRUE)
+			SCSI_XFER_IN, pDisc->uiBytesPerSector * uiTransferLen, &byScsiStatus, _T(__FUNCTION__), __LINE__, TRUE)
 			|| byScsiStatus >= SCSISTAT_CHECK_CONDITION) {
 			if (GetLastError() == 87) {
-				OutputString("Change the transfer length: %lu -> ", dwTransferLen);
-				dwTransferLen--;
-				OutputString("%lu\n", dwTransferLen);
-				cdb.TransferBlocksMsb = (UCHAR)(dwTransferLen >> 8);
-				cdb.TransferBlocksLsb = (UCHAR)dwTransferLen;
-				dwLBA -= dwTransferLen;
+				OutputString("Change the transfer length: %u -> ", uiTransferLen);
+				uiTransferLen--;
+				OutputString("%u\n", uiTransferLen);
+				cdb.TransferBlocksMsb = (UCHAR)(uiTransferLen >> 8);
+				cdb.TransferBlocksLsb = (UCHAR)uiTransferLen;
+				uiLBA -= uiTransferLen;
 				continue;
 			}
 			return FALSE;
 		}
-		WriteBufWithCalc(pExtArg, lpBuf, pDisc->dwBytesPerSector, dwTransferLen, fp, pHash);
-		OutputString("\rCreating bin (Block) %lu/%lu", dwLBA + dwTransferLen, dwBlkSize);
+		WriteBufWithCalc(pExtArg, lpBuf, pDisc->uiBytesPerSector, uiTransferLen, fp, pHash);
+		OutputString("\rCreating bin (Block) %u/%u", uiLBA + uiTransferLen, uiBlkSize);
 	}
-	_tcsncpy(pHash->pHashChunk[pHash->uiIndex].szFnameAndExt, szFnameAndExt, _MAX_FNAME + _MAX_EXT - 1);
-	pHash->pHashChunk[pHash->uiIndex].ui64FileSize = (UINT64)(dwBlkSize * pDisc->dwBytesPerSector);
+	_tcsncpy(pHash->pHashChunk[pHash->uiIndex].szFnameAndExt, szFnameAndExt, SIZE_OF_ARRAY(pHash->pHashChunk[pHash->uiIndex].szFnameAndExt));
+	pHash->pHashChunk[pHash->uiIndex].ui64FileSize = (UINT64)uiBlkSize * pDisc->uiBytesPerSector;
 	OutputString("\n");
 	return TRUE;
 }
 
-BOOL ReadFATDirectoryRecord(
+static BOOL ReadFATDirectoryRecord(
 #if defined(_WIN32)
 	HANDLE handle,
 #elif defined(__linux__)
@@ -233,12 +238,18 @@ BOOL ReadFATDirectoryRecord(
 	SCSITaskInterface** handle,
 #endif
 	LARGE_INTEGER seekPos,
-	DWORD dwBytesPerSector,
+	UINT uiBytesPerSector,
 	PFAT pFat,
 	_TCHAR* pTab
 ) {
-	DWORD dwReadSize = dwBytesPerSector * pFat->SecPerClus;
-	LPBYTE lpBuf = (LPBYTE)calloc(dwReadSize, sizeof(BYTE));
+	if (uiBytesPerSector == 0 ||
+		pFat->SecPerClus == 0 ||
+		uiBytesPerSector > UINT_MAX / pFat->SecPerClus) {
+		return FALSE;
+	}
+
+	UINT uiReadSize = uiBytesPerSector * pFat->SecPerClus;
+	LPBYTE lpBuf = (LPBYTE)calloc(uiReadSize, sizeof(BYTE));
 	if (!lpBuf) {
 		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 		return FALSE;
@@ -248,15 +259,15 @@ BOOL ReadFATDirectoryRecord(
 	DWORD dwBytesRead = 0;
 	UINT cnt = pFat->RootEntCnt;
 	if (cnt == 0) {
-		cnt = (UINT)dwReadSize;
+		cnt = uiReadSize;
 	}
 	BOOL bRoop = TRUE;
 	while (bRoop) {
-		bRet = ReadFile(handle, lpBuf, dwReadSize, &dwBytesRead, 0);
+		bRet = ReadFile(handle, lpBuf, uiReadSize, &dwBytesRead, 0);
 		if (bRet) {
-			if (dwReadSize == dwBytesRead) {
+			if (uiReadSize == dwBytesRead) {
 				for (UINT i = 0; i <= cnt; i += 32) {
-					if (lpBuf[i] == 0 || i == cnt) {
+					if (i >= cnt || lpBuf[i] == 0) {
 						bRoop = FALSE;
 						break;
 					}
@@ -269,17 +280,19 @@ BOOL ReadFATDirectoryRecord(
 					else {
 						OutputFsFATDirEntry(lpBuf, i, pTab);
 
-						DWORD FstClus = MAKEDWORD(MAKEWORD(lpBuf[26 + i], lpBuf[27 + i]), MAKEWORD(lpBuf[20 + i], lpBuf[21 + i]));
+						UINT FstClus = MAKEUINT(MAKEWORD(lpBuf[26 + i], lpBuf[27 + i]), MAKEWORD(lpBuf[20 + i], lpBuf[21 + i]));
 						if (FstClus != 0 && (lpBuf[11 + i] & 0x10) == 0x10 && lpBuf[i] != '.') {
-							INT lNextReadSec = (INT)((pFat->DataStartSector + (FstClus - 2) * pFat->SecPerClus));
+							UINT64 ui64NextReadSec = pFat->DataStartSector
+								+ (UINT64)(FstClus - 2U) * pFat->SecPerClus;
+
 							LARGE_INTEGER seekPosNext;
-							LONGLONG tmp = (LONGLONG)lNextReadSec;
-							seekPosNext.QuadPart = tmp * dwBytesPerSector;
+							seekPosNext.QuadPart =
+								(LONGLONG)(ui64NextReadSec * uiBytesPerSector);
 							size_t idx = _tcslen(&pTab[0]);
 							pTab[idx] = '\t';
 							OutputVolDescLog("%s", &pTab[0]);
-							OutputVolDescWithLBALog1("DirectoryEntry", lNextReadSec);
-							ReadFATDirectoryRecord(handle, seekPosNext, dwBytesPerSector, pFat, pTab);
+							OutputVolDescWithLBALog1("DirectoryEntry", (INT)ui64NextReadSec);
+							ReadFATDirectoryRecord(handle, seekPosNext, uiBytesPerSector, pFat, pTab);
 							pTab[idx] = 0;
 						}
 					}
@@ -287,8 +300,8 @@ BOOL ReadFATDirectoryRecord(
 			}
 			else {
 				OutputErrorString(
-					"Read size is different. NumberOfBytesToRead: %lu, NumberOfBytesRead: %lu\n"
-					, dwBytesPerSector, dwBytesRead);
+					"Read size is different. NumberOfBytesToRead: %u, NumberOfBytesRead: %lu\n"
+					, uiReadSize, dwBytesRead);
 			}
 		}
 		else {
@@ -299,7 +312,7 @@ BOOL ReadFATDirectoryRecord(
 	return bRet;
 }
 
-BOOL ReadExFATDirectoryEntry(
+static BOOL ReadExFATDirectoryEntry(
 #if defined(_WIN32)
 	HANDLE handle,
 #elif defined(__linux__)
@@ -307,11 +320,11 @@ BOOL ReadExFATDirectoryEntry(
 #elif defined(__APPLE__) && defined(__MACH__)
 	SCSITaskInterface** handle,
 #endif
-	DWORD dwBytesPerSector,
+	UINT uiBytesPerSector,
 	PEXFAT pExFat,
 	_TCHAR* pTab
 ) {
-	LPBYTE lpBuf = (LPBYTE)calloc(dwBytesPerSector, sizeof(BYTE));
+	LPBYTE lpBuf = (LPBYTE)calloc(uiBytesPerSector, sizeof(BYTE));
 	if (!lpBuf) {
 		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 		return FALSE;
@@ -319,7 +332,7 @@ BOOL ReadExFATDirectoryEntry(
 	BOOL bRet = FALSE;
 	DWORD dwBytesRead = 0;
 	BOOL bEof = FALSE;
-	INT nCnt = 0;
+	UINT uiCnt = 0;
 	BOOL bName1st = FALSE;
 	INT NameLength = 0;
 	WORD attr = 0;
@@ -327,14 +340,16 @@ BOOL ReadExFATDirectoryEntry(
 
 	while (1) {
 		LARGE_INTEGER seekPos;
-		seekPos.QuadPart = (LONGLONG)(pExFat->DirStartSector + nCnt) * dwBytesPerSector;
+		seekPos.QuadPart = ((LONGLONG)pExFat->DirStartSector + uiCnt) * uiBytesPerSector;
 		SetFilePointerEx(handle, seekPos, NULL, FILE_BEGIN);
 
-		bRet = ReadFile(handle, lpBuf, dwBytesPerSector, &dwBytesRead, 0);
+		bRet = ReadFile(handle, lpBuf, uiBytesPerSector, &dwBytesRead, 0);
 		if (bRet) {
-			if (dwBytesPerSector == dwBytesRead) {
-				OutputMainChannel(fileMainInfo, lpBuf, _T("exFAT Directory Entry"), (INT)(pExFat->DirStartSector + nCnt), dwBytesPerSector);
-				for (INT i = 0; i < 16; i++) {
+			if (uiBytesPerSector == dwBytesRead) {
+				OutputMainChannel(fileMainInfo, lpBuf, _T("exFAT Directory Entry"), (INT)(pExFat->DirStartSector + uiCnt), uiBytesPerSector);
+				const INT nEntryCnt = (INT)(uiBytesPerSector / 32U);
+
+				for (INT i = 0; i < nEntryCnt; i++) {
 					BYTE entry = lpBuf[i * 32];
 					if (entry == 0) {
 						bEof = TRUE;
@@ -374,7 +389,7 @@ BOOL ReadExFATDirectoryEntry(
 								pTab[idx] = '\t';
 								UINT uiBackup = pExFat->DirStartSector;
 								pExFat->DirStartSector = GetLBAfromClusterNumber(pExFat, FirstCluster);
-								ReadExFATDirectoryEntry(handle, dwBytesPerSector, pExFat, pTab);
+								ReadExFATDirectoryEntry(handle, uiBytesPerSector, pExFat, pTab);
 								pExFat->DirStartSector = uiBackup;
 								pTab[idx] = 0;
 							}
@@ -396,7 +411,7 @@ BOOL ReadExFATDirectoryEntry(
 					break;
 				}
 				else {
-					nCnt++;
+					uiCnt++;
 				}
 			}
 		}
@@ -405,17 +420,17 @@ BOOL ReadExFATDirectoryEntry(
 	return bRet;
 }
 
-BOOL ReadFileSystem(
+static BOOL ReadFileSystem(
 	PDEVICE pDevice,
 	PDISC pDisc,
 	LPBYTE lpBuf
 ) {
 	DWORD dwBytesRead = 0;
 	BOOL bHfs = FALSE;
-	LONG firstPartition = 0;
-	BOOL bRet = ReadFile(pDevice->hDevice, lpBuf, pDisc->dwBytesPerSector, &dwBytesRead, 0);
+	UINT uiFirstPartition = 0;
+	BOOL bRet = ReadFile(pDevice->hDevice, lpBuf, pDisc->uiBytesPerSector, &dwBytesRead, 0);
 	if (bRet) {
-		if (pDisc->dwBytesPerSector == dwBytesRead) {
+		if (pDisc->uiBytesPerSector == dwBytesRead) {
 			if (IsFat(lpBuf)) {
 				_TCHAR szTab[256] = {};
 				if (IsExFat(lpBuf)) {
@@ -425,7 +440,7 @@ BOOL ReadFileSystem(
 					szTab[0] = _T('\t');
 					OutputVolDescLog("%s", szTab);
 					OutputVolDescWithLBALog1("exFAT DirectoryEntry", (INT)exFat.DirStartSector);
-					ReadExFATDirectoryEntry(pDevice->hDevice, pDisc->dwBytesPerSector, &exFat, szTab);
+					ReadExFATDirectoryEntry(pDevice->hDevice, pDisc->uiBytesPerSector, &exFat, szTab);
 				}
 				else {
 					FAT fat = {};
@@ -434,28 +449,30 @@ BOOL ReadFileSystem(
 					OutputVolDescLog("%s", szTab);
 					OutputVolDescWithLBALog1("FAT DirectoryEntry", (INT)fat.RootDirStartSector);
 					LARGE_INTEGER seekPos;
-					seekPos.QuadPart = fat.RootDirStartSector * pDisc->dwBytesPerSector;
-					ReadFATDirectoryRecord(pDevice->hDevice, seekPos, pDisc->dwBytesPerSector, &fat, szTab);
+					seekPos.QuadPart = (LONGLONG)fat.RootDirStartSector * (LONGLONG)pDisc->uiBytesPerSector;
+					ReadFATDirectoryRecord(pDevice->hDevice, seekPos, pDisc->uiBytesPerSector, &fat, szTab);
 				}
 			}
 			else if (IsDriverDescriptorRecord(lpBuf)) {
 				OutputFsDriveDescriptorRecord(lpBuf);
-				while (ReadFile(pDevice->hDevice, lpBuf, pDisc->dwBytesPerSector, &dwBytesRead, 0)) {
-					if (pDisc->dwBytesPerSector == dwBytesRead) {
+				while (ReadFile(pDevice->hDevice, lpBuf, pDisc->uiBytesPerSector, &dwBytesRead, 0)) {
+					if (pDisc->uiBytesPerSector == dwBytesRead) {
 						if (IsApplePartionMap(lpBuf)) {
 							OutputFsPartitionMap(lpBuf, &bHfs);
-							if (bHfs && firstPartition == 0) {
-								firstPartition = MAKELONG(MAKEWORD(lpBuf[11], lpBuf[10]), MAKEWORD(lpBuf[9], lpBuf[8]));
+							if (bHfs && uiFirstPartition == 0) {
+								uiFirstPartition = MAKEUINT(MAKEWORD(lpBuf[11], lpBuf[10]), MAKEWORD(lpBuf[9], lpBuf[8]));
 							}
 						}
 						else if (IsValidMacDataHeader(lpBuf)) {
 							UINT uiCatalogFileSize = 0;
-							OutputFsMasterDirectoryBlocks(lpBuf, (INT)firstPartition, &uiCatalogFileSize);
+							OutputFsMasterDirectoryBlocks(lpBuf, (INT)uiFirstPartition, &uiCatalogFileSize);
 							break;
 						}
 						else {
 							if (bHfs) {
-								SetFilePointer(pDevice->hDevice, firstPartition * (LONG)pDisc->dwBytesPerSector, NULL, FILE_BEGIN);
+								LARGE_INTEGER seekPos;
+								seekPos.QuadPart = (LONGLONG)uiFirstPartition * pDisc->uiBytesPerSector;
+								SetFilePointerEx(pDevice->hDevice, seekPos, NULL, FILE_BEGIN);
 								bHfs = FALSE;
 							}
 						}
@@ -465,8 +482,8 @@ BOOL ReadFileSystem(
 		}
 		else {
 			OutputErrorString(
-				"Read size is different. NumberOfBytesToRead: %lu, NumberOfBytesRead: %lu\n"
-				, pDisc->dwBytesPerSector, dwBytesRead);
+				"Read size is different. NumberOfBytesToRead: %u, NumberOfBytesRead: %lu\n"
+				, pDisc->uiBytesPerSector, dwBytesRead);
 		}
 	}
 	else {
@@ -500,16 +517,23 @@ BOOL ReadDisk(
 		bRet = StorageGetMediaTypesEx(pDevice, pDisc, &dwDiskSize);
 	}
 	if (bRet) {
-		DWORD dwReadSize = (DWORD)dwDiskSize;
-		DWORD dwBlkSize = (DWORD)(dwDiskSize / pDisc->dwBytesPerSector);
-
+		UINT uiBlkSize = (UINT)(dwDiskSize / pDisc->uiBytesPerSector);
 		OutputString(
-			"DiskSize: %llu bytes, BytesPerSector: %lu, BlockSize: %lu\n"
-			, dwDiskSize, pDisc->dwBytesPerSector, dwBlkSize);
+			"DiskSize: %llu bytes, BytesPerSector: %u, BlockSize: %u\n"
+			, dwDiskSize, pDisc->uiBytesPerSector, uiBlkSize);
+
+		size_t stReadSize = 0;
 		if (*pExecType == disk) {
-			dwReadSize = pDevice->dwMaxTransferLength;
+			stReadSize = pDevice->uiMaxTransferLength;
 		}
-		LPBYTE lpBuf = (LPBYTE)calloc(dwReadSize, sizeof(BYTE));
+		else {
+			if (dwDiskSize > SIZE_MAX) {
+				FcloseAndNull(fp);
+				return FALSE;
+			}
+			stReadSize = (size_t)dwDiskSize;
+		}
+		LPBYTE lpBuf = (LPBYTE)calloc(stReadSize, sizeof(BYTE));
 		if (!lpBuf) {
 			FcloseAndNull(fp);
 			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
@@ -518,7 +542,7 @@ BOOL ReadDisk(
 		ReadFileSystem(pDevice, pDisc, lpBuf);
 		FlushLog();
 
-		bRet = Read10(pExtArg, pDevice, pDisc, szFnameAndExt, lpBuf, dwBlkSize, fp, pHash);
+		bRet = Read10(pExtArg, pDevice, pDisc, szFnameAndExt, lpBuf, uiBlkSize, fp, pHash);
 		FreeAndNull(lpBuf);
 	}
 	else {
@@ -598,7 +622,7 @@ BOOL ScsiPassThroughDirect(
 	swb.Sptd.SenseInfoLength = SENSE_BUFFER_SIZE;
 	swb.Sptd.DataIn = (UCHAR)nDataDirection;
 	swb.Sptd.DataTransferLength = dwBufferLength;
-	swb.Sptd.TimeOutValue = pDevice->dwTimeOutValue;
+	swb.Sptd.TimeOutValue = pDevice->uiTimeOutValue;
 	swb.Sptd.DataBuffer = pvBuffer;
 	swb.Sptd.SenseInfoOffset =
 		offsetof(SCSI_PASS_THROUGH_DIRECT_WITH_BUFFER, SenseData);
@@ -612,7 +636,7 @@ BOOL ScsiPassThroughDirect(
 	swb.io_hdr.dxferp = pvBuffer;
 	swb.io_hdr.cmdp = (unsigned char*)lpCdb;
 	swb.io_hdr.sbp = swb.Dummy;
-	swb.io_hdr.timeout = (unsigned int)pDevice->dwTimeOutValue;
+	swb.io_hdr.timeout = pDevice->uiTimeOutValue;
 //	swb.io_hdr.flags = SG_FLAG_DIRECT_IO;
 #elif defined(__APPLE__) && defined(__MACH__)
 	// https://developer.apple.com/library/archive/documentation/DeviceDrivers/Conceptual/WorkingWithSAM/WWS_SAMDevInt/WWS_SAM_DevInt.html#//apple_ref/doc/uid/TP30000387-SW1
@@ -642,7 +666,7 @@ BOOL ScsiPassThroughDirect(
 		return FALSE;
 	}
 	// Set the timeout in the task
-	if (kIOReturnSuccess != (err = (*pDevice->hDevice)->SetTimeoutDuration(pDevice->hDevice, pDevice->dwTimeOutValue))) {
+	if (kIOReturnSuccess != (err = (*pDevice->hDevice)->SetTimeoutDuration(pDevice->hDevice, pDevice->uiTimeOutValue))) {
 		fprintf(stderr, "*********** ERROR Setting Timeout ***********\n\n");
 		return FALSE;
 	}
@@ -687,7 +711,7 @@ BOOL ScsiPassThroughDirect(
 			if (bOutputMsg) {
 				OutputLog(standardError | fileMainError
 					, "\r" STR_LBA "[F:%s][L:%ld]\n\tOpcode: %#02x\n"
-					, nLBA, nLBA, pszFuncName, lLineNum, swb.Sptd.Cdb[0]);
+					, nLBA, (UINT)nLBA, pszFuncName, lLineNum, swb.Sptd.Cdb[0]);
 				OutputScsiStatus(swb.Sptd.ScsiStatus);
 			}
 #elif defined(__linux__)
@@ -751,25 +775,25 @@ BOOL StorageQueryProperty(
 		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 		return FALSE;
 	}
-	LPBYTE tmp = (LPBYTE)calloc(header.Size, sizeof(BYTE));
-	if (!tmp) {
+	PSTORAGE_ADAPTER_DESCRIPTOR adapterDescriptor =
+		static_cast<PSTORAGE_ADAPTER_DESCRIPTOR>(calloc(header.Size, sizeof(BYTE)));
+	if (!adapterDescriptor) {
 		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 		return FALSE;
 	}
-	PSTORAGE_ADAPTER_DESCRIPTOR adapterDescriptor = (PSTORAGE_ADAPTER_DESCRIPTOR)tmp;
 	BOOL bRet = DeviceIoControl(pDevice->hDevice, IOCTL_STORAGE_QUERY_PROPERTY, &query
 		, sizeof(STORAGE_PROPERTY_QUERY), adapterDescriptor, header.Size, &dwReturned, FALSE);
 	if (bRet) {
 		OutputStorageAdaptorDescriptor(adapterDescriptor, lpBusTypeUSB);
 #if 0
 		if (adapterDescriptor->MaximumTransferLength > 65536) {
-			pDevice->dwMaxTransferLength = 65536;
-			OutputDriveLog("dwMaxTransferLength changed [%lu] -> [%lu]\n"
-				, adapterDescriptor->MaximumTransferLength, pDevice->dwMaxTransferLength);
+			pDevice->uiMaxTransferLength = 65536;
+			OutputDriveLog("uiMaxTransferLength changed [%lu] -> [%lu]\n"
+				, adapterDescriptor->MaximumTransferLength, pDevice->uiMaxTransferLength);
 		}
 		else {
 #endif
-			pDevice->dwMaxTransferLength = adapterDescriptor->MaximumTransferLength;
+			pDevice->uiMaxTransferLength = adapterDescriptor->MaximumTransferLength;
 #if 0
 		}
 #endif

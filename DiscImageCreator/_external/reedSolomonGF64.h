@@ -17,7 +17,7 @@
 
 void cdg_rs6_init(void);
 int cdg_check_packet_RS(const unsigned char pkt[24]);
-int rs6_syndromes_highdeg(const uint8_t *code, int n, int m, uint8_t *S);
-int rs6_q_correct(uint8_t code4[4]);
-int rs6_p_correct(uint8_t code24[24]);
-int rs6_p_correct_with_erasures(uint8_t code24[24], const int *eras, int e);
+int rs6_syndromes_highdeg(const unsigned char *code, int n, int m, unsigned char *S);
+int rs6_q_correct(unsigned char code4[4]);
+int rs6_p_correct(unsigned char code24[24]);
+int rs6_p_correct_with_erasures(unsigned char code24[24], const int *eras, int e);

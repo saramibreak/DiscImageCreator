@@ -16,6 +16,7 @@
 #include "struct.h"
 #include "check.h"
 #include "convert.h"
+#include "fix.h"
 #include "get.h"
 #include "output.h"
 #include "outputScsiCmdLogforCD.h"
@@ -93,7 +94,7 @@ VOID FixMainHeader(
 	UpdateTmpMainHeader(pDiscPerSector, nMainDataType);
 }
 
-VOID FixSubP(
+static VOID FixSubP(
 	PDISC_PER_SECTOR pDiscPerSector,
 	INT nLBA
 ) {
@@ -114,7 +115,7 @@ VOID FixSubP(
 	return;
 }
 
-BOOL FixSubQAdrMCN(
+static BOOL FixSubQAdrMCN(
 	PEXEC_TYPE pExecType,
 	PEXT_ARG pExtArg,
 	PDISC pDisc,
@@ -214,7 +215,7 @@ BOOL FixSubQAdrMCN(
 	return bRet;
 }
 
-BOOL FixSubQAdrISRC(
+static BOOL FixSubQAdrISRC(
 	PEXEC_TYPE pExecType,
 	PEXT_ARG pExtArg,
 	PDISC pDisc,
@@ -331,7 +332,7 @@ BOOL FixSubQAdrISRC(
 	return bRet;
 }
 
-BOOL FixSubQAdr6(
+static BOOL FixSubQAdr6(
 	PDISC pDisc,
 	PDISC_PER_SECTOR pDiscPerSector,
 	INT nLBA
@@ -375,17 +376,17 @@ BOOL FixSubQAdr6(
 	return TRUE;
 }
 
-WORD RecalcSubQCrc(
+static WORD RecalcSubQCrc(
 	PDISC pDisc,
 	PDISC_PER_SECTOR pDiscPerSector
 ) {
-	WORD crc16 = (WORD)GetCrc16CCITT(10, &pDiscPerSector->subcode.current[12]);
+	WORD crc16 = GetCrc16CCITT(10, &pDiscPerSector->subcode.current[12]);
 	pDisc->SUB.nCorruptCrcH = pDiscPerSector->subcode.current[22] == HIBYTE(crc16) ? FALSE : TRUE;
 	pDisc->SUB.nCorruptCrcL = pDiscPerSector->subcode.current[23] == LOBYTE(crc16) ? FALSE : TRUE;
 	return crc16;
 }
 
-VOID FixSubQ(
+static VOID FixSubQ(
 	PEXEC_TYPE pExecType,
 	PEXT_ARG pExtArg,
 	PDISC pDisc,
@@ -984,7 +985,7 @@ VOID FixSubQ(
 	}
 
 	// pDiscPerSector->subcode.current has already fixed random errors (= original crc)
-	WORD crc16 = (WORD)GetCrc16CCITT(10, &pDiscPerSector->subcode.current[12]);
+	WORD crc16 = GetCrc16CCITT(10, &pDiscPerSector->subcode.current[12]);
 	if (pDiscPerSector->bLibCrypt || pDiscPerSector->bSecuRom) {
 		BOOL bExist = FALSE;
 		WORD xorCrc16 = (WORD)(crc16 ^ 0x8001);
@@ -996,7 +997,7 @@ VOID FixSubQ(
 		}
 		else {
 			// pDiscPerSector->subcode.current isn't fixed (= recalc crc)
-			WORD reCalcCrc16 = (WORD)GetCrc16CCITT(10, &SubQcodeOrg[0]);
+			WORD reCalcCrc16 = GetCrc16CCITT(10, &SubQcodeOrg[0]);
 			WORD reCalcXorCrc16 = (WORD)(reCalcCrc16 ^ 0x0080);
 			if (SubQcodeOrg[10] == HIBYTE(reCalcXorCrc16) &&
 				SubQcodeOrg[11] == LOBYTE(reCalcXorCrc16) &&
@@ -1149,7 +1150,7 @@ VOID FixSubQ(
 	return;
 }
 
-VOID FixSubRtoW(
+static VOID FixSubRtoW(
 	PDEVICE pDevice,
 	PEXT_ARG pExtArg,
 	PDISC pDisc,
@@ -1331,7 +1332,7 @@ VOID FixSubRtoW(
 	return;
 }
 
-BOOL FixSubQChannelUsingSubQ(
+static BOOL FixSubQChannelUsingSubQ(
 	PDISC_PER_SECTOR tmpSector,
 	PDISC_PER_SECTOR pDiscPerSector,
 	INT nLBA,

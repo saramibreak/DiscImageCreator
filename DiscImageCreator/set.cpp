@@ -14,12 +14,13 @@
  * limitations under the License.
  */
 #include "struct.h"
+#include "calcHash.h"
 #include "check.h"
 #include "convert.h"
 #include "get.h"
 #include "output.h"
 #include "outputScsiCmdLog.h"
-#include "calcHash.h"
+#include "set.h"
 
 VOID SetReadCDCommand(
 	PDEVICE pDevice,
@@ -115,28 +116,28 @@ VOID SetCommandForTransferLength(
 	PEXEC_TYPE pExecType,
 	PDEVICE pDevice,
 	LPBYTE pCdb,
-	DWORD dwSize,
+	UINT uiSize,
 	LPBYTE lpTransferLen,
 	LPBYTE lpRoopLen
 ) {
 	if (*pExecType == gd) {
-		if (dwSize == pDevice->dwMaxTransferLength * DISC_MAIN_DATA_SIZE / CD_RAW_SECTOR_SIZE) {
-			*lpTransferLen = (BYTE)(pDevice->dwMaxTransferLength / CD_RAW_SECTOR_SIZE);
+		if (uiSize == pDevice->uiMaxTransferLength * DISC_MAIN_DATA_SIZE / CD_RAW_SECTOR_SIZE) {
+			*lpTransferLen = (BYTE)(pDevice->uiMaxTransferLength / CD_RAW_SECTOR_SIZE);
 		}
 		else {
-			*lpTransferLen = (BYTE)(dwSize / DISC_MAIN_DATA_SIZE + 1);
+			*lpTransferLen = (BYTE)(uiSize / DISC_MAIN_DATA_SIZE + 1);
 		}
 	}
 	else {
-		*lpTransferLen = (BYTE)(dwSize / DISC_MAIN_DATA_SIZE);
+		*lpTransferLen = (BYTE)(uiSize / DISC_MAIN_DATA_SIZE);
 	}
 	// Generally, directory size is per 2048 bytes
 	// Exception:
 	//  Codename - Outbreak (Europe) (Sold Out Software)
 	//  Commandos - Behind Enemy Lines (Europe) (Sold Out Software)
 	// and more
-	if (dwSize % DISC_MAIN_DATA_SIZE != 0) {
-		if (!(*pExecType == gd && dwSize == pDevice->dwMaxTransferLength * DISC_MAIN_DATA_SIZE / CD_RAW_SECTOR_SIZE)) {
+	if (uiSize % DISC_MAIN_DATA_SIZE != 0) {
+		if (!(*pExecType == gd && uiSize == pDevice->uiMaxTransferLength * DISC_MAIN_DATA_SIZE / CD_RAW_SECTOR_SIZE)) {
 			(*lpTransferLen)++;
 		}
 	}
@@ -190,7 +191,7 @@ VOID SetFeatureRealTimeStreaming(
 	pDevice->FEATURE.byReadBufCapa = pRTS->ReadBufferCapacityBlock;
 }
 
-VOID RegenerateToc(
+static VOID RegenerateToc(
 	PDISC pDisc
 ) {
 	CDROM_TOC localToc = {};
@@ -203,10 +204,10 @@ VOID RegenerateToc(
 	);
 	memcpy(&localToc, &pDisc->SCSI.toc, TocHeaderSize);
 
-	ULONG size = (length - 2) / sizeof(TRACK_DATA);
-	for (ULONG i = 0; i < size; i++) {
+	UINT size = (UINT)((length - 2U) / sizeof(TRACK_DATA));
+	for (UINT i = 0; i < size; i++) {
 		OutputMainInfoLog(
-			"\tControl: %d, Adr: %d, TrackNumber: %2d, Address: %08d\n"
+			"\tControl: %d, Adr: %d, TrackNumber: %2d, Address: %08u\n"
 			, pDisc->SCSI.toc.TrackData[i].Control
 			, pDisc->SCSI.toc.TrackData[i].Adr
 			, pDisc->SCSI.toc.TrackData[i].TrackNumber
@@ -220,22 +221,22 @@ VOID RegenerateToc(
 			memcpy(&localToc.TrackData[localToc.LastTrack], &pDisc->SCSI.toc.TrackData[i], sizeof(TRACK_DATA));
 		}
 		else {
-			OutputMainInfoLog("\t -> Detected corrupt TOC in Track %ld\n", i + 1);
+			OutputMainInfoLog("\t -> Detected corrupt TOC in Track %u\n", i + 1);
 		}
 	}
 	if (pDisc->SCSI.toc.FirstTrack != 1) {
 		OutputMainInfoLog("\t -> FirstTrack is fixed to 1\n");
 		localToc.FirstTrack = 1;
 	}
-	length = (WORD)(TocHeaderSize + (localToc.LastTrack + 1) * sizeof(TRACK_DATA));
+	length = (WORD)(TocHeaderSize + (localToc.LastTrack + 1U) * sizeof(TRACK_DATA));
 	localToc.Length[0] = (UCHAR)((length & 0xff00) >> 8);
 	localToc.Length[1] = (UCHAR)(length & 0xff);
-	size = (length - 2) / sizeof(TRACK_DATA);
+	size = (UINT)((length - 2U) / sizeof(TRACK_DATA));
 
 	OutputMainInfoLog("\n\tSet missing track\n");
-	for (ULONG i = 0; i < size; i++) {
+	for (UINT i = 0; i < size; i++) {
 		OutputMainInfoLog(
-			"\tControl: %d, Adr: %d, TrackNumber: %2d, Address: %08d\n"
+			"\tControl: %d, Adr: %d, TrackNumber: %2d, Address: %08u\n"
 			, localToc.TrackData[i].Control
 			, localToc.TrackData[i].Adr
 			, localToc.TrackData[i].TrackNumber
@@ -264,10 +265,11 @@ VOID RegenerateToc(
 			OutputMainInfoLog("\t -> Set Adr to 1, TrackNumber to aa, Address: %08d\n", pDisc->SCSI.n1stLBAofLeadout);
 			localToc.TrackData[i + 1].Adr = 1;
 			localToc.TrackData[i + 1].TrackNumber = 0xaa;
-			localToc.TrackData[i + 1].Address[0] = (UCHAR)((pDisc->SCSI.n1stLBAofLeadout & 0xff000000) >> 24);
-			localToc.TrackData[i + 1].Address[1] = (UCHAR)((pDisc->SCSI.n1stLBAofLeadout & 0xff0000) >> 16);
-			localToc.TrackData[i + 1].Address[2] = (UCHAR)((pDisc->SCSI.n1stLBAofLeadout & 0xff00) >> 8);
-			localToc.TrackData[i + 1].Address[3] = (UCHAR)(pDisc->SCSI.n1stLBAofLeadout & 0xff);
+			CONST UINT uiLeadout = (UINT)pDisc->SCSI.n1stLBAofLeadout;
+			localToc.TrackData[i + 1].Address[0] = (UCHAR)((uiLeadout & 0xff000000) >> 24);
+			localToc.TrackData[i + 1].Address[1] = (UCHAR)((uiLeadout & 0xff0000) >> 16);
+			localToc.TrackData[i + 1].Address[2] = (UCHAR)((uiLeadout & 0xff00) >> 8);
+			localToc.TrackData[i + 1].Address[3] = (UCHAR)(uiLeadout & 0xff);
 		}
 	}
 	memcpy(&pDisc->SCSI.toc, &localToc, sizeof(CDROM_TOC));
@@ -371,7 +373,8 @@ VOID SetAndOutputTocForGD(
 				MAKEWORD(bufDec[0x118 + j], bufDec[0x119 + j]), MAKEWORD(bufDec[0x11a + j], 0)) - 150 - 1);
 		}
 		pDisc->SCSI.toc.TrackData[tIdx].Adr = (BYTE)((bufDec[0x117 + j]) & 0x0f);
-		pDisc->SCSI.toc.TrackData[tIdx].Control = (BYTE)((BYTE)(bufDec[0x117 + j] >> 4) & 0x0f);
+		BYTE byCtl = (BYTE)(bufDec[0x117 + j] >> 4);
+		pDisc->SCSI.toc.TrackData[tIdx].Control = (UCHAR)(byCtl & 0x0f);
 		pDisc->SCSI.toc.TrackData[tIdx].TrackNumber = i;
 
 		if ((pDisc->SCSI.toc.TrackData[tIdx].Control & AUDIO_DATA_TRACK) == 0) {
@@ -719,6 +722,9 @@ VOID SetAndOutputTocCDText(
 			uiPacksOfAlbum[pDesc[i].BlockNumber] += 1;
 		}
 		else if (pDesc[i].PackType == CDROM_CD_TEXT_PACK_SIZE_INFO) {
+			if (i + 2 >= wTocTextEntries) {
+				break;
+			}
 			uiLastTrackNum = pDesc[i].Text[2];
 			uiPacksOfAlbum[pDesc[i].BlockNumber] = pDesc[i].Text[4];
 			uiPacksOfPerformer[pDesc[i].BlockNumber] = pDesc[i].Text[5];
@@ -741,34 +747,56 @@ VOID SetAndOutputTocCDText(
 
 	for (UINT j = 0; j < wTocTextEntries; j++) {
 		if (pDesc[j].PackType == CDROM_CD_TEXT_PACK_ALBUM_NAME) {
-			for (UINT m = 0; m < uiPacksOfAlbum[pDesc[j].BlockNumber]; m++) {
-				memcpy(pTmpText + 12 * m, pDesc[m + j].Text, 12);
+			const UINT packs = uiPacksOfAlbum[pDesc[j].BlockNumber];
+			if (packs == 0 || packs > wTocTextEntries - j) {
+				continue;
+			}
+			const size_t textBytes = 12U * packs;
+			for (UINT m = 0; m < packs; m++) {
+				memcpy(pTmpText + 12U * m, pDesc[m + j].Text, 12);
 			}
 			size_t stTxtIdx = 0;
 			size_t stTmpTextLen = 0;
 			LPCH bufShiftJis = NULL;
 			for (UINT k = 0; k < uiLastTrackNum + 1; k++) {
+				if (stTxtIdx >= textBytes) {
+					break;
+				}
+				const size_t remainingBytes = textBytes - stTxtIdx;
+				const CHAR* text = pTmpText + stTxtIdx;
+				const CHAR* end = (const CHAR*)memchr(text, 0, remainingBytes);
+				const size_t byteLen = end ? (size_t)(end - text) : remainingBytes;
 				INT nConvSize = 0;
-				if (pDesc[j].Unicode) {
-					stTmpTextLen = strlen(pTmpText + stTxtIdx);
-					if (stTmpTextLen) {
-						if (!IsSjis(pTmpText, stTxtIdx, stTmpTextLen)) {
-							stTmpTextLen = wcslen((LPWCH)(pTmpText + stTxtIdx));
-							if (stTmpTextLen == 0) {
-								stTxtIdx += 2;
-								continue;
-							}
-							nConvSize = ConvertUnicodeToSjis(pTmpText, &bufShiftJis, stTmpTextLen, stTxtIdx);
+				stTmpTextLen = byteLen;
+				if (pDesc[j].Unicode && remainingBytes >= 2U) {
+					const UINT16 first = ReadUtf16LE((const BYTE*)text);
+					if (first == 0) {
+						stTxtIdx += 2U;
+						continue;
+					}
+					// Keep the old MS-JIS test, but never read outside the pack data.
+					if (IsIrregularUtf16CDText((const BYTE*)text) &&
+						(byteLen == 0 || (end && !IsSjis(pTmpText, stTxtIdx, byteLen))) &&
+						GetDoubleByteTextLength(text, remainingBytes, &stTmpTextLen)) {
+						nConvSize = ConvertUnicodeToSjis(pTmpText, &bufShiftJis, stTmpTextLen, stTxtIdx);
+						if (nConvSize == 0) {
+							// Do not split an unconvertible UTF-16 string into later tracks.
+							OutputDiscLog("\tCD-TEXT conversion failed (track %u)\n", k);
+							stTxtIdx += stTmpTextLen * 2U + 2U;
+							continue;
 						}
 					}
 				}
 				if (nConvSize) {
 					strncpy(pDisc->SCSI.CDTEXT[pDesc[j].BlockNumber].pszTitle[k], bufShiftJis, META_CDTEXT_SIZE - 1);
+					pDisc->SCSI.CDTEXT[pDesc[j].BlockNumber].pszTitle[k][META_CDTEXT_SIZE - 1] = '\0';
 				}
 				else {
-					stTmpTextLen = strlen(pTmpText + stTxtIdx);
+					stTmpTextLen = byteLen;
 					if (stTmpTextLen) {
-						strncpy(pDisc->SCSI.CDTEXT[pDesc[j].BlockNumber].pszTitle[k], pTmpText + stTxtIdx, META_CDTEXT_SIZE - 1);
+						const size_t copyLen = stTmpTextLen < META_CDTEXT_SIZE - 1U ? stTmpTextLen : META_CDTEXT_SIZE - 1U;
+						memcpy(pDisc->SCSI.CDTEXT[pDesc[j].BlockNumber].pszTitle[k], text, copyLen);
+						pDisc->SCSI.CDTEXT[pDesc[j].BlockNumber].pszTitle[k][copyLen] = '\0';
 					}
 				}
 				if (stTmpTextLen) {
@@ -793,38 +821,60 @@ VOID SetAndOutputTocCDText(
 				}
 				FreeAndNull(bufShiftJis);
 			}
-			j += uiPacksOfAlbum[pDesc[j].BlockNumber] - 1;
+			j += packs - 1U;
 			pDisc->SCSI.CDTEXT[pDesc[j].BlockNumber].bExist = TRUE;
 		}
 		else if (pDesc[j].PackType == CDROM_CD_TEXT_PACK_PERFORMER) {
-			for (UINT m = 0; m < uiPacksOfPerformer[pDesc[j].BlockNumber]; m++) {
-				memcpy(pTmpText + 12 * m, pDesc[m + j].Text, 12);
+			const UINT packs = uiPacksOfPerformer[pDesc[j].BlockNumber];
+			if (packs == 0 || packs > wTocTextEntries - j) {
+				continue;
+			}
+			const size_t textBytes = 12U * packs;
+			for (UINT m = 0; m < packs; m++) {
+				memcpy(pTmpText + 12U * m, pDesc[m + j].Text, 12);
 			}
 			size_t stTxtIdx = 0;
 			size_t stTmpTextLen = 0;
 			LPCH bufShiftJis = NULL;
 			for (UINT k = 0; k < uiLastTrackNum + 1; k++) {
+				if (stTxtIdx >= textBytes) {
+					break;
+				}
+				const size_t remainingBytes = textBytes - stTxtIdx;
+				const CHAR* text = pTmpText + stTxtIdx;
+				const CHAR* end = (const CHAR*)memchr(text, 0, remainingBytes);
+				const size_t byteLen = end ? (size_t)(end - text) : remainingBytes;
 				INT nConvSize = 0;
-				if (pDesc[j].Unicode) {
-					stTmpTextLen = strlen(pTmpText + stTxtIdx);
-					if (stTmpTextLen) {
-						if (!IsSjis(pTmpText, stTxtIdx, stTmpTextLen)) {
-							stTmpTextLen = wcslen((LPWCH)(pTmpText + stTxtIdx));
-							if (stTmpTextLen == 0) {
-								stTxtIdx += 2;
-								continue;
-							}
-							nConvSize = ConvertUnicodeToSjis(pTmpText, &bufShiftJis, stTmpTextLen, stTxtIdx);
+				stTmpTextLen = byteLen;
+				if (pDesc[j].Unicode && remainingBytes >= 2U) {
+					const UINT16 first = ReadUtf16LE((const BYTE*)text);
+					if (first == 0) {
+						stTxtIdx += 2U;
+						continue;
+					}
+					// Keep the old MS-JIS test, but never read outside the pack data.
+					if (IsIrregularUtf16CDText((const BYTE*)text) &&
+						(byteLen == 0 || (end && !IsSjis(pTmpText, stTxtIdx, byteLen))) &&
+						GetDoubleByteTextLength(text, remainingBytes, &stTmpTextLen)) {
+						nConvSize = ConvertUnicodeToSjis(pTmpText, &bufShiftJis, stTmpTextLen, stTxtIdx);
+						if (nConvSize == 0) {
+							// Do not split an unconvertible UTF-16 string into later tracks.
+							OutputDiscLog("\tCD-TEXT conversion failed (track %u)\n", k);
+							stTxtIdx += stTmpTextLen * 2U + 2U;
+							continue;
 						}
 					}
 				}
 				if (nConvSize) {
 					strncpy(pDisc->SCSI.CDTEXT[pDesc[j].BlockNumber].pszPerformer[k], bufShiftJis, META_CDTEXT_SIZE - 1);
+					pDisc->SCSI.CDTEXT[pDesc[j].BlockNumber].pszPerformer[k][META_CDTEXT_SIZE - 1] = '\0';
 				}
 				else {
-					stTmpTextLen = strlen(pTmpText + stTxtIdx);
+					stTmpTextLen = byteLen;
 					if (stTmpTextLen) {
-						strncpy(pDisc->SCSI.CDTEXT[pDesc[j].BlockNumber].pszPerformer[k], pTmpText + stTxtIdx, META_CDTEXT_SIZE - 1);
+						const size_t copyLen = stTmpTextLen < META_CDTEXT_SIZE - 1U ? stTmpTextLen : META_CDTEXT_SIZE - 1U;
+						memcpy(pDisc->SCSI.CDTEXT[pDesc[j].BlockNumber].pszPerformer[k], text, copyLen);
+						pDisc->SCSI.CDTEXT[pDesc[j].BlockNumber].pszPerformer[k][copyLen] = '\0';
 					}
 				}
 				if (stTmpTextLen) {
@@ -849,37 +899,59 @@ VOID SetAndOutputTocCDText(
 				}
 				FreeAndNull(bufShiftJis);
 			}
-			j += uiPacksOfPerformer[pDesc[j].BlockNumber] - 1;
+			j += packs - 1U;
 		}
 		else if (pDesc[j].PackType == CDROM_CD_TEXT_PACK_SONGWRITER) {
-			for (UINT m = 0; m < uiPacksOfSongwriter[pDesc[j].BlockNumber]; m++) {
-				memcpy(pTmpText + 12 * m, pDesc[m + j].Text, 12);
+			const UINT packs = uiPacksOfSongwriter[pDesc[j].BlockNumber];
+			if (packs == 0 || packs > wTocTextEntries - j) {
+				continue;
+			}
+			const size_t textBytes = 12U * packs;
+			for (UINT m = 0; m < packs; m++) {
+				memcpy(pTmpText + 12U * m, pDesc[m + j].Text, 12);
 			}
 			size_t stTxtIdx = 0;
 			size_t stTmpTextLen = 0;
 			LPCH bufShiftJis = NULL;
 			for (UINT k = 0; k < uiLastTrackNum + 1; k++) {
+				if (stTxtIdx >= textBytes) {
+					break;
+				}
+				const size_t remainingBytes = textBytes - stTxtIdx;
+				const CHAR* text = pTmpText + stTxtIdx;
+				const CHAR* end = (const CHAR*)memchr(text, 0, remainingBytes);
+				const size_t byteLen = end ? (size_t)(end - text) : remainingBytes;
 				INT nConvSize = 0;
-				if (pDesc[j].Unicode) {
-					stTmpTextLen = strlen(pTmpText + stTxtIdx);
-					if (stTmpTextLen) {
-						if (!IsSjis(pTmpText, stTxtIdx, stTmpTextLen)) {
-							stTmpTextLen = wcslen((LPWCH)(pTmpText + stTxtIdx));
-							if (stTmpTextLen == 0) {
-								stTxtIdx += 2;
-								continue;
-							}
-							nConvSize = ConvertUnicodeToSjis(pTmpText, &bufShiftJis, stTmpTextLen, stTxtIdx);
+				stTmpTextLen = byteLen;
+				if (pDesc[j].Unicode && remainingBytes >= 2U) {
+					const UINT16 first = ReadUtf16LE((const BYTE*)text);
+					if (first == 0) {
+						stTxtIdx += 2U;
+						continue;
+					}
+					// Keep the old MS-JIS test, but never read outside the pack data.
+					if (IsIrregularUtf16CDText((const BYTE*)text) &&
+						(byteLen == 0 || (end && !IsSjis(pTmpText, stTxtIdx, byteLen))) &&
+						GetDoubleByteTextLength(text, remainingBytes, &stTmpTextLen)) {
+						nConvSize = ConvertUnicodeToSjis(pTmpText, &bufShiftJis, stTmpTextLen, stTxtIdx);
+						if (nConvSize == 0) {
+							// Do not split an unconvertible UTF-16 string into later tracks.
+							OutputDiscLog("\tCD-TEXT conversion failed (track %u)\n", k);
+							stTxtIdx += stTmpTextLen * 2U + 2U;
+							continue;
 						}
 					}
 				}
 				if (nConvSize) {
 					strncpy(pDisc->SCSI.CDTEXT[pDesc[j].BlockNumber].pszSongWriter[k], bufShiftJis, META_CDTEXT_SIZE - 1);
+					pDisc->SCSI.CDTEXT[pDesc[j].BlockNumber].pszSongWriter[k][META_CDTEXT_SIZE - 1] = '\0';
 				}
 				else {
-					stTmpTextLen = strlen(pTmpText + stTxtIdx);
+					stTmpTextLen = byteLen;
 					if (stTmpTextLen) {
-						strncpy(pDisc->SCSI.CDTEXT[pDesc[j].BlockNumber].pszSongWriter[k], pTmpText + stTxtIdx, META_CDTEXT_SIZE - 1);
+						const size_t copyLen = stTmpTextLen < META_CDTEXT_SIZE - 1U ? stTmpTextLen : META_CDTEXT_SIZE - 1U;
+						memcpy(pDisc->SCSI.CDTEXT[pDesc[j].BlockNumber].pszSongWriter[k], text, copyLen);
+						pDisc->SCSI.CDTEXT[pDesc[j].BlockNumber].pszSongWriter[k][copyLen] = '\0';
 					}
 				}
 				if (stTmpTextLen) {
@@ -904,7 +976,7 @@ VOID SetAndOutputTocCDText(
 				}
 				FreeAndNull(bufShiftJis);
 			}
-			j += uiPacksOfSongwriter[pDesc[j].BlockNumber] - 1;
+			j += packs - 1U;
 		}
 		else if (pDesc[j].PackType == CDROM_CD_TEXT_PACK_COMPOSER) {
 			for (UINT m = 0; m < uiPacksOfComposer[pDesc[j].BlockNumber]; m++) {
@@ -1267,7 +1339,7 @@ VOID SetCDOffset(
 				pDisc->MAIN.uiMainDataSlideSize = 0;
 			}
 			else {
-				pDisc->MAIN.uiMainDataSlideSize = (UINT)CD_RAW_SECTOR_SIZE + nTmp;
+				pDisc->MAIN.uiMainDataSlideSize = (UINT)(CD_RAW_SECTOR_SIZE + nTmp);
 			}
 			pDisc->MAIN.nOffsetStart = pDisc->MAIN.nAdjustSectorNum;
 			pDisc->MAIN.nOffsetEnd = 0;
@@ -1776,29 +1848,29 @@ VOID SetISRCToString(
 	BOOL bCopy
 ) {
 	/*
-	BYTE＼bit |	7	 6	  5	  4	  3	  2	  1	  0
+	BYTE/bit  |	7	 6	  5	  4	  3	  2	  1	  0
 	0	      |      Ctrl	    |		ADR
 	1		  |		I01				    |(MSB) I02
-	2		  |		I02　(LSB)  |(MSB)　　I03
+	2		  |		I02 (LSB)   |(MSB) I03
 	3		  |I03 (LSB)|			I04
 	4		  |I05						|ZERO
 	5		  |I06			    |I07
 	6		  |I08			    |I09
 	7		  |I10			    |I11
 	8		  |I12			    |ZERO
-	9	フレーム (=1/75秒) (CD全体の経過時間)(BCD)
+	9	frame (=1/75s) (Total elapsed time of the CD)(BCD)
 	10	
 	(MSB)
-	CRC　P(x)=x16+x12+x5+x1
+	CRC P(x)=x16+x12+x5+x1
 	(LSB)
 	11
 
-	I01 ～ I02 : 国名コード (6ビット)
-	I03 ～ I05 : 登録者コード (6ビット)
-	I06 ～ I07 : 記録年 (4ビット)
-	I08 ～ I12 : シリアルナンバー (4ビット)
+	I01 - I02 : Country Code (6 bits)
+	I03 - I05 : Registration Code (6 bits)
+	I06 - I07 : Recording Year (4 bits)
+	I08 - I12 : Serial Number (5 bits)
 
-	これをASCIIコードに変換するには、それぞれに 0x30 を足してやります。
+	To convert these to ASCII codes, add 0x30 to each one.
 	*/
 #ifdef _WIN32
 	size_t size = META_ISRC_SIZE - 1;
@@ -2004,7 +2076,7 @@ VOID SetBufferFromTmpSubch(
 	lpSubcode[20] = DecToBcd(s);
 	lpSubcode[21] = DecToBcd(f);
 	if (bUpdateCrc) {
-		WORD crc16 = (WORD)GetCrc16CCITT(10, &lpSubcode[12]);
+		WORD crc16 = GetCrc16CCITT(10, &lpSubcode[12]);
 		lpSubcode[22] = HIBYTE(crc16);
 		lpSubcode[23] = LOBYTE(crc16);
 	}
@@ -2044,7 +2116,8 @@ VOID SetTmpSubchFromBuffer(
 	else {
 		pSubch->byP = 0x00;
 	}
-	pSubch->byCtl = (BYTE)((BYTE)(lpSubcode[12] >> 4) & 0x0f);
+	BYTE byCtl = (BYTE)(lpSubcode[12] >> 4);
+	pSubch->byCtl = (UCHAR)(byCtl & 0x0f);
 	pSubch->byAdr = (BYTE)(lpSubcode[12] & 0x0f);
 	pSubch->byTrackNum = BcdToDec(lpSubcode[13]);
 	pSubch->byIndex = BcdToDec(lpSubcode[14]);

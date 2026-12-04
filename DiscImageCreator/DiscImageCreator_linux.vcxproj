@@ -66,14 +66,15 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ProjectPublicIncludePath>
     </ProjectPublicIncludePath>
-    <IncludePath>$(MSBuildProjectDirectory);$(MSBuildProjectDirectory)\_external;$(MSBuildProjectDirectory)\_linux;$(IncludePath)</IncludePath>
+    <IncludePath>$(MSBuildProjectDirectory);$(MSBuildProjectDirectory)\_external;$(MSBuildProjectDirectory)\_compat;$(IncludePath)</IncludePath>
     <TargetName>DiscImageCreator</TargetName>
     <LibraryPath>
     </LibraryPath>
+    <RemoteCCompileToolExe>gcc</RemoteCCompileToolExe>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <TargetName>DiscImageCreator</TargetName>
-    <IncludePath>$(MSBuildProjectDirectory);$(MSBuildProjectDirectory)\_external;$(MSBuildProjectDirectory)\_linux;$(IncludePath)</IncludePath>
+    <IncludePath>$(MSBuildProjectDirectory);$(MSBuildProjectDirectory)\_external;$(MSBuildProjectDirectory)\_compat;$(IncludePath)</IncludePath>
   </PropertyGroup>
   <ItemGroup>
     <ClCompile Include="calcHash.cpp" />
@@ -101,6 +102,7 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
     </ClCompile>
+    <ClCompile Include="_compat\winCompat.cpp" />
     <ClCompile Include="_external\abgx360.c">
       <ForcedIncludeFiles Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
       </ForcedIncludeFiles>
@@ -240,7 +242,8 @@
       </ForcedIncludeFiles>
     </ClCompile>
     <ClCompile Include="_external\ps3auth\drive_transport_execscsi.cpp">
-      <ForcedIncludeFiles Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(ProjectDir)_linux/defineForLinux.h</ForcedIncludeFiles>
+      <ForcedIncludeFiles Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+      </ForcedIncludeFiles>
     </ClCompile>
     <ClCompile Include="_external\ps3auth\odd_ctx.c">
       <ForcedIncludeFiles Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -292,7 +295,6 @@
       <ForcedIncludeFiles Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
       </ForcedIncludeFiles>
     </ClCompile>
-    <ClCompile Include="_linux\defineForLinux.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="calcHash.h" />
@@ -322,6 +324,45 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
     </ClInclude>
+    <ClInclude Include="_compat\mingw-w64\basetsd_types.h" />
+    <ClInclude Include="_compat\mingw-w64\guiddef_types.h" />
+    <ClInclude Include="_compat\mingw-w64\handleapi_values.h" />
+    <ClInclude Include="_compat\mingw-w64\setupapi_cabinet.h" />
+    <ClInclude Include="_compat\mingw-w64\tchar_ansi_extra.h" />
+    <ClInclude Include="_compat\mingw-w64\winnls_codes.h" />
+    <ClInclude Include="_compat\mingw-w64\winnt_ansi_types.h" />
+    <ClInclude Include="_compat\mingw-w64\winnt_integer.h" />
+    <ClInclude Include="_compat\mingw-w64\winnt_memory.h" />
+    <ClInclude Include="_compat\mingw-w64\winnt_names.h" />
+    <ClInclude Include="_compat\mingw-w64\winnt_pe.h" />
+    <ClInclude Include="_compat\mingw-w64\winnt_string_types.h" />
+    <ClInclude Include="_compat\mingw-w64\winver_fixed.h" />
+    <ClInclude Include="_compat\native_headers.h" />
+    <ClInclude Include="_compat\reactos\dic_reactos_config.h" />
+    <ClInclude Include="_compat\reactos\minwindef_macros.h" />
+    <ClInclude Include="_compat\reactos\minwindef_types.h" />
+    <ClInclude Include="_compat\reactos\ntddcdrm.h" />
+    <ClInclude Include="_compat\reactos\ntddcdvd.h" />
+    <ClInclude Include="_compat\reactos\ntdddisk.h" />
+    <ClInclude Include="_compat\reactos\ntddmmc.h" />
+    <ClInclude Include="_compat\reactos\ntddscsi.h" />
+    <ClInclude Include="_compat\reactos\ntddstor.h" />
+    <ClInclude Include="_compat\reactos\scsi.h" />
+    <ClInclude Include="_compat\reactos\tchar_ansi.h" />
+    <ClInclude Include="_compat\reactos\windef_types.h" />
+    <ClInclude Include="_compat\reactos\winioctl_device.h" />
+    <ClInclude Include="_compat\winCompat.h" />
+    <ClInclude Include="_compat\win_crt.h" />
+    <ClInclude Include="_compat\win_file.h" />
+    <ClInclude Include="_compat\win_find.h" />
+    <ClInclude Include="_compat\win_ioctl.h" />
+    <ClInclude Include="_compat\win_macros.h" />
+    <ClInclude Include="_compat\win_nls.h" />
+    <ClInclude Include="_compat\win_optical.h" />
+    <ClInclude Include="_compat\win_scsi.h" />
+    <ClInclude Include="_compat\win_setupapi.h" />
+    <ClInclude Include="_compat\win_tchar.h" />
+    <ClInclude Include="_compat\win_types.h" />
     <ClInclude Include="_external\abgx360.h" />
     <ClInclude Include="_external\CheckSector.h" />
     <ClInclude Include="_external\crc16ccitt.h" />
@@ -377,17 +418,13 @@
     <ClInclude Include="_external\sha.h" />
     <ClInclude Include="_external\tinyxml2.h" />
     <ClInclude Include="_external\xxhash.h" />
-    <ClInclude Include="_linux\defineForLinux.h" />
-    <ClInclude Include="_linux\ntddcdrm.h" />
-    <ClInclude Include="_linux\ntddmmc.h" />
-    <ClInclude Include="_linux\scsi.h" />
   </ItemGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
       <ForcedIncludeFiles>
       </ForcedIncludeFiles>
       <CAdditionalWarning>extra;no-unknown-pragmas;%(CAdditionalWarning)</CAdditionalWarning>
-      <CppAdditionalWarning>extra;no-unknown-pragmas;cast-align;cast-qual;conditionally-supported;disabled-optimization;double-promotion;float-equal;format=2;format-signedness;init-self;inline;invalid-pch;logical-op;missing-include-dirs;multichar;noexcept;overlength-strings;packed;pointer-arith;redundant-decls;shadow;stack-protector;strict-aliasing=2;strict-null-sentinel;switch-default;switch-enum;trampolines;variadic-macros;vector-operation-performance;write-strings;unused-macros;%(CppAdditionalWarning)</CppAdditionalWarning>
+      <CppAdditionalWarning>extra;no-unknown-pragmas;cast-qual;conditionally-supported;disabled-optimization;double-promotion;float-equal;format=2;format-signedness;init-self;inline;invalid-pch;logical-op;missing-include-dirs;multichar;noexcept;overlength-strings;packed;pointer-arith;redundant-decls;shadow;stack-protector;strict-aliasing=2;strict-null-sentinel;switch-default;switch-enum;trampolines;variadic-macros;vector-operation-performance;write-strings;unused-macros;alloc-zero;alloca;arith-conversion;cast-align=strict;conversion;duplicated-branches;duplicated-cond;enum-conversion;mismatched-tags;missing-braces;missing-declarations;null-dereference;sign-conversion;useless-cast;vla;unused-const-variable=2;aligned-new=all;array-bounds=2;attribute-alias=2;bidi-chars=any,ucn;catch-value=2;format-overflow=2;format-truncation=2;implicit-fallthrough=5;normalized=nfkc;overloaded-virtual=2;placement-new=2;shift-overflow=2;strict-overflow=2;stringop-overflow=4;use-after-free=3;undef;suggest-attribute=format;stack-usage=131072;non-virtual-dtor;deprecated-copy-dtor;extra-semi;%(CppAdditionalWarning)</CppAdditionalWarning>
       <Optimization>MaxSpeed</Optimization>
       <DebugInformationFormat>None</DebugInformationFormat>
       <PreprocessorDefinitions>HAVE_CONFIG_H;NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>

@@ -47,7 +47,7 @@ VOID SetCommandForTransferLength(
 	PEXEC_TYPE pExecType,
 	PDEVICE pDevice,
 	LPBYTE pCdb,
-	DWORD dwSize,
+	UINT uiSize,
 	LPBYTE lpTransferLen,
 	LPBYTE lpRoopLen
 );
