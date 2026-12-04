@@ -6,7 +6,7 @@ ifeq ($(shell uname),Linux)
 else ifeq ($(shell uname),Darwin)
   INCFLAGS := -I. -I_external -I_compat
   LDFLAGS := -framework CoreFoundation -framework IOKit
-  LDLIBS := -lz
+  LDLIBS := -lz -liconv
   CRYPTO_BACKEND := _external/ps3auth/crypto_backend_commoncrypto.o
 endif
 CFLAGS := 

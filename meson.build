@@ -26,6 +26,10 @@ if host_machine.system() == 'darwin'
     required: true
   )
   deps += applefw_dep
+
+  cpp = meson.get_compiler('cpp')
+  deps += cpp.find_library('iconv', required: true)
+
   crypto_backend = 'DiscImageCreator/_external/ps3auth/crypto_backend_commoncrypto.c'
 else
   deps += dependency('openssl', required: true, method: 'system')
