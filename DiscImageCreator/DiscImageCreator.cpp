@@ -2202,7 +2202,7 @@ static int printSeveralInfo(LPTSTR pszDateTime, size_t dateTimeSize)
 	}
 #endif
 	OutputString("AppVersion\n");
-#if (defined(_WIN32) && defined(_WIN64)) || (defined(__linux__) && defined(__x86_64__))
+#if defined(_WIN64) || defined(__LP64__)
 	OutputString("\t64 bit, ");
 #else
 	OutputString("\t32 bit, ");
