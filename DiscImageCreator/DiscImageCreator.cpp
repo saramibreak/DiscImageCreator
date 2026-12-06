@@ -1977,7 +1977,13 @@ int stopMessage(void)
 #ifdef _WIN32
 	int ret = _tsystem(_T("pause"));
 #else
-	int ret = _tsystem(_T("echo -n \"Hit Enter key to continue...\"; read a"));
+	OutputString("Hit Enter key to continue...");
+	(void)fflush(stdout);
+	int ch = _gettchar();
+	while (ch != '\n' && ch != EOF) {
+		ch = _gettchar();
+	}
+	const int ret = ch == EOF ? EOF : 0;
 #endif
 	return ret;
 }
