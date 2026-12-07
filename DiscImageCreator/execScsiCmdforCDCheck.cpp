@@ -1529,8 +1529,35 @@ static int extract_current_entry_to_file(struct archive* a, const char* out_path
 	return (r < 0) ? -1 : 0;
 }
 
+// libarchive read callback: the cabinet is read from the disc, not through a path (macOS unmounts the disc,
+// and on Linux it does not need to be mounted)
+static la_ssize_t ReadCabinetOnDisc(
+	struct archive* a,
+	void* client_data,
+	const void** buff
+) {
+	PCAB_ON_DISC pCab = (PCAB_ON_DISC)client_data;
+	if (pCab->uiLeft == 0) {
+		return 0;
+	}
+	const UINT uiSize = pCab->uiLeft < pCab->pDevice->uiMaxTransferLength ? pCab->uiLeft : pCab->pDevice->uiMaxTransferLength;
+	BYTE byTransferLen = 1;
+	BYTE byRoopLen = 1;
+	SetCommandForTransferLength(pCab->pExecType, pCab->pDevice, pCab->pCdb, uiSize, &byTransferLen, &byRoopLen);
+	if (!ExecReadCD(pCab->pExtArg, pCab->pDevice, pCab->pCdb, pCab->nLBA, pCab->lpBuf
+		, (DWORD)byTransferLen * DISC_MAIN_DATA_SIZE, _T(__FUNCTION__), __LINE__)) {
+		archive_set_error(a, EIO, "Failed to read LBA %d", pCab->nLBA);
+		return -1;
+	}
+	pCab->nLBA += byTransferLen;
+	pCab->uiLeft -= uiSize;
+	*buff = pCab->lpBuf;
+	return (la_ssize_t)uiSize;
+}
+
 int MySetupIterateCabinetA(
 	const char* cabinetFile,
+	PCAB_ON_DISC pCab,
 	MY_PSP_FILE_CALLBACK callback,
 	void* context
 ) {
@@ -1538,6 +1565,8 @@ int MySetupIterateCabinetA(
 	struct archive_entry* entry = NULL;
 	int r = ARCHIVE_OK;
 	int ret = -1;
+	UINT uiFiles = 0;
+	UINT uiFailed = 0;
 
 	a = archive_read_new();
 	if (!a) return -1;
@@ -1545,7 +1574,7 @@ int MySetupIterateCabinetA(
 	archive_read_support_format_cab(a);
 	archive_read_support_filter_none(a);
 
-	if (archive_read_open_filename(a, cabinetFile, 10240) != ARCHIVE_OK) {
+	if (archive_read_open(a, pCab, NULL, ReadCabinetOnDisc, NULL) != ARCHIVE_OK) {
 		goto cleanup;
 	}
 
@@ -1588,6 +1617,7 @@ int MySetupIterateCabinetA(
 			continue;
 		}
 
+		uiFiles++;
 		if (extract_current_entry_to_file(a, info.FullTargetName) != 0) {
 			FILEPATHS paths;
 			paths.Source = cabinetFile;
@@ -1599,8 +1629,8 @@ int MySetupIterateCabinetA(
 				SPFILENOTIFY_FILEEXTRACTED,
 				(uintptr_t)&paths,
 				0);
-			ret = -1;
-			goto cleanup;
+			// go on: one entry that can't be written (e.g. inside a folder) must not hide the rest from the scan
+			uiFailed++;
 		}
 		else {
 			FILEPATHS paths;
@@ -1614,6 +1644,10 @@ int MySetupIterateCabinetA(
 				(uintptr_t)&paths,
 				0);
 		}
+	}
+	// one line per cabinet, not per entry: a cabinet can hold thousands of entries inside folders
+	if (uiFailed) {
+		OutputErrorString("Failed to extract %u of %u files, file: %" CHARWIDTH "s\n", uiFailed, uiFiles, cabinetFile);
 	}
 
 	if (r == ARCHIVE_EOF) {
@@ -2108,6 +2142,13 @@ BOOL ReadCDForCheckingExe(
 			}
 			
 			if (!strncmp((LPCCH)&lpBuf[0], "MSCF", 4)) {
+#ifndef _WIN32
+				// FullPathWithDrive is empty when the disc isn't mounted: skip the DirectX cabinets by their path on
+				// the disc, as Windows does above
+				if (pExtArg->byMicroSoftCabFile && strcasestr(pDisc->PROTECT.pFullNameForExe[n], "directx")) {
+					continue;
+				}
+#endif
 				OutputString(
 					"\nDetected Microsoft Cabinet File: %" CHARWIDTH "s\n"
 					, pDisc->PROTECT.pFullNameForExe[n]
@@ -2128,7 +2169,13 @@ BOOL ReadCDForCheckingExe(
 #ifdef _WIN32
 					SetupIterateCabinetA(FullPathWithDrive, 0, (PSP_FILE_CALLBACK)(PVOID)CabinetCallback, szTmpPath);
 #else
-					if (MySetupIterateCabinetA(FullPathWithDrive, (MY_PSP_FILE_CALLBACK)CabinetCallback, szTmpPath) == -1) {
+					CAB_ON_DISC cab = { pExecType, pExtArg, pDevice, pCdb, lpBuf
+						, pDisc->PROTECT.pExtentPosForExe[n], (UINT)pDisc->PROTECT.pDataLenForExe[n] };
+					const INT nCabRet = MySetupIterateCabinetA(pDisc->PROTECT.pFullNameForExe[n]
+						, &cab, (MY_PSP_FILE_CALLBACK)CabinetCallback, szTmpPath);
+					// the cabinet reads changed the transfer length
+					SetCommandForTransferLength(pExecType, pDevice, pCdb, uiSize, &byTransferLen, &byRoopLen);
+					if (nCabRet == -1) {
 						OutputErrorString("Failed to MySetupIterateCabinetA, file: %" CHARWIDTH "s\n", FullPathWithDrive);
 						continue;
 					}
