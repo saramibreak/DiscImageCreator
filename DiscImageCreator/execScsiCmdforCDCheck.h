@@ -109,8 +109,19 @@ typedef unsigned int (*MY_PSP_FILE_CALLBACK)(
     uintptr_t Param1,
     uintptr_t Param2
     );
+// where the cabinet is on the disc; read with the drive, there is no path to it
+typedef struct {
+	PEXEC_TYPE pExecType;
+	PEXT_ARG pExtArg;
+	PDEVICE pDevice;
+	LPBYTE pCdb;
+	LPBYTE lpBuf;
+	INT nLBA;
+	UINT uiLeft;
+} CAB_ON_DISC, *PCAB_ON_DISC;
 int MySetupIterateCabinetA(
 	const char* cabinetFile,
+	PCAB_ON_DISC pCab,
 	MY_PSP_FILE_CALLBACK callback,
 	void* context
 );
