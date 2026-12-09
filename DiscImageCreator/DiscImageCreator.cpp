@@ -1977,7 +1977,13 @@ int stopMessage(void)
 #ifdef _WIN32
 	int ret = _tsystem(_T("pause"));
 #else
-	int ret = _tsystem(_T("echo -n \"Hit Enter key to continue...\"; read a"));
+	OutputString("Hit Enter key to continue...");
+	(void)fflush(stdout);
+	int ch = _gettchar();
+	while (ch != '\n' && ch != EOF) {
+		ch = _gettchar();
+	}
+	const int ret = ch == EOF ? EOF : 0;
 #endif
 	return ret;
 }
@@ -2202,7 +2208,7 @@ static int printSeveralInfo(LPTSTR pszDateTime, size_t dateTimeSize)
 	}
 #endif
 	OutputString("AppVersion\n");
-#if (defined(_WIN32) && defined(_WIN64)) || (defined(__linux__) && defined(__x86_64__))
+#if defined(_WIN64) || defined(__LP64__)
 	OutputString("\t64 bit, ");
 #else
 	OutputString("\t32 bit, ");
