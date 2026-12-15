@@ -652,21 +652,21 @@ static BOOL ReadCDForRereadingSectorType2(
 	BOOL bRet = TRUE;
 	DWORD dwTransferLen = pDevice->uiMaxTransferLength / CD_RAW_SECTOR_WITH_C2_294_AND_SUBCODE_SIZE;
 	DWORD dwTransferLenBak = dwTransferLen;
+	LPBYTE pBufMain = NULL;
 	LPBYTE lpBufMain = NULL;
-	if (NULL == (lpBufMain = (LPBYTE)calloc(
-		dwTransferLen * CD_RAW_SECTOR_WITH_C2_294_AND_SUBCODE_SIZE * pExtArg->uiMaxRereadNum, sizeof(BYTE)))) {
-		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+	if (!GetAlignedCallocatedBuffer(pDevice, &pBufMain,
+		dwTransferLen * CD_RAW_SECTOR_WITH_C2_294_AND_SUBCODE_SIZE * pExtArg->uiMaxRereadNum, &lpBufMain, _T(__FUNCTION__), __LINE__)) {
 		return FALSE;
 	}
+	LPBYTE pBufC2 = NULL;
 	LPBYTE lpBufC2 = NULL;
 	LPBYTE* lpRereadSector = NULL;
 	LPDWORD* lpCrc32RereadSector = NULL;
 	LPUINT* lpRepeatedNum = NULL;
 	LPUINT* lpContainsC2 = NULL;
 	try {
-		if (NULL == (lpBufC2 = (LPBYTE)calloc(
-			dwTransferLen * CD_RAW_SECTOR_WITH_C2_294_AND_SUBCODE_SIZE * pExtArg->uiMaxRereadNum, sizeof(BYTE)))) {
-			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+		if (!GetAlignedCallocatedBuffer(pDevice, &pBufC2,
+			dwTransferLen * CD_RAW_SECTOR_WITH_C2_294_AND_SUBCODE_SIZE * pExtArg->uiMaxRereadNum, &lpBufC2, _T(__FUNCTION__), __LINE__)) {
 			throw FALSE;
 		}
 		if (NULL == (lpRereadSector = (LPBYTE*)calloc(dwTransferLen, sizeof(LPBYTE)))) {
@@ -851,8 +851,8 @@ static BOOL ReadCDForRereadingSectorType2(
 	catch (BOOL bErr) {
 		bRet = bErr;
 	}
-	FreeAndNull(lpBufMain);
-	FreeAndNull(lpBufC2);
+	FreeAndNull(pBufMain);
+	FreeAndNull(pBufC2);
 	for (DWORD r = 0; r < dwTransferLenBak; r++) {
 		FreeAndNull(lpRereadSector[r]);
 		FreeAndNull(lpCrc32RereadSector[r]);

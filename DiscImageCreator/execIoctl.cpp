@@ -798,6 +798,17 @@ BOOL StorageQueryProperty(
 		}
 #endif
 		pDevice->AlignmentMask = (UINT_PTR)(adapterDescriptor->AlignmentMask);
+#if defined(_WIN32)
+		// A transfer of MaximumTransferLength bytes from a buffer that is not page-aligned
+		// spans one page more than MaximumTransferLength / page size. Some miniports refuse it
+		// (atapi.sys on Windows XP: MaximumTransferLength 0x20000, 33 pages -> ERROR_INVALID_PARAMETER),
+		// so align every transfer buffer at least to the page size.
+		SYSTEM_INFO si = {};
+		GetSystemInfo(&si);
+		if (si.dwPageSize > 0 && pDevice->AlignmentMask < (UINT_PTR)si.dwPageSize - 1) {
+			pDevice->AlignmentMask = (UINT_PTR)si.dwPageSize - 1;
+		}
+#endif
 	}
 	else {
 		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
