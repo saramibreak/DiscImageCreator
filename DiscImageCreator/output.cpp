@@ -1542,6 +1542,33 @@ BOOL DescrambleMainChannelForGD(
 	return bRet;
 }
 
+// One fread or fwrite of a whole track can fail on a network share: on Windows XP
+// over SMB1, ReadFile returns ERROR_NO_SYSTEM_RESOURCES for 64 MB and more.
+// Copy a track COPY_BUF_SIZE bytes at a time instead. Returns FALSE on a short
+// read; the rest of the track is still written, as zeros where nothing was read.
+#define COPY_BUF_SIZE	(CD_RAW_SECTOR_SIZE * 2048)
+
+static BOOL CopyImgToBin(
+	FILE* fpImg,
+	FILE* fpBin,
+	LPBYTE lpBuf,
+	size_t stSize
+) {
+	BOOL bRet = TRUE;
+	while (stSize > 0) {
+		size_t stCopySize = stSize < COPY_BUF_SIZE ? stSize : COPY_BUF_SIZE;
+		size_t stRead = fread(lpBuf, sizeof(BYTE), stCopySize, fpImg);
+		if (stRead < stCopySize) {
+			// Keep the size of the track: zeros where nothing was read
+			memset(lpBuf + stRead, 0, stCopySize - stRead);
+			bRet = FALSE;
+		}
+		fwrite(lpBuf, sizeof(BYTE), stCopySize, fpBin);
+		stSize -= stCopySize;
+	}
+	return bRet;
+}
+
 BOOL CreateBinCueForGD(
 	PDISC pDisc,
 	LPCTSTR pszPath
@@ -1737,14 +1764,13 @@ BOOL CreateBinCueForGD(
 				}
 			}
 			size_t size = (size_t)(lpToc[i - 2] - lpToc[i - 3]) * CD_RAW_SECTOR_SIZE;
-			if (NULL == (lpBuf = (LPBYTE)calloc(size, sizeof(BYTE)))) {
+			if (NULL == (lpBuf = (LPBYTE)calloc(COPY_BUF_SIZE, sizeof(BYTE)))) {
 				OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 				throw FALSE;
 			}
-			if (fread(lpBuf, sizeof(BYTE), size, fpImg) < size) {
+			if (!CopyImgToBin(fpImg, fpBin, lpBuf, size)) {
 				OutputErrorString("Failed to read [L:%d]\n", __LINE__);
 			}
-			fwrite(lpBuf, sizeof(BYTE), size, fpBin);
 			FcloseAndNull(fpBin);
 			FreeAndNull(lpBuf);
 		}
@@ -2059,19 +2085,18 @@ static BOOL CreateBin(
 	OutputString(" nLBA - nPrevLBA (%d - %d) --> %d\n", nLBA, nPrevLBA, nLBA - nPrevLBA);
 #endif
 	fseek(fpImg, nPrevLBA * CD_RAW_SECTOR_SIZE, SEEK_SET);
-	LPBYTE lpBuf = (LPBYTE)calloc(stBufSize, sizeof(BYTE));
+	LPBYTE lpBuf = (LPBYTE)calloc(COPY_BUF_SIZE, sizeof(BYTE));
 	if (!lpBuf) {
 		OutputString("\n");
 		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
-		OutputErrorString("bufSize: %zu", stBufSize);
+		OutputErrorString("bufSize: %zu", (size_t)COPY_BUF_SIZE);
 		return FALSE;
 	}
-	if (fread(lpBuf, sizeof(BYTE), stBufSize, fpImg) < stBufSize) {
+	if (!CopyImgToBin(fpImg, fpBin, lpBuf, stBufSize)) {
 		OutputErrorString("Failed to read: read size %zu [F:%s][L:%d]\n", stBufSize, _T(__FUNCTION__), __LINE__);
 		FreeAndNull(lpBuf);
 		return FALSE;
 	}
-	fwrite(lpBuf, sizeof(BYTE), stBufSize, fpBin);
 	FreeAndNull(lpBuf);
 
 	return TRUE;
