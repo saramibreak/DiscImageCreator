@@ -7,7 +7,6 @@ skip_tags: true
 image:
 - Visual Studio 2017
 - Ubuntu2404
-- macos-mojave
 - macos-sequoia
 build_script:
 - pwsh: |
@@ -94,7 +93,7 @@ build_script:
         bash -lc "set -e; sudo apt-get update; sudo apt-get install -y meson ninja-build zlib1g-dev libssl-dev; meson setup build --buildtype=release; meson compile -C build; mkdir -p artifacts; cp build/DiscImageCreator artifacts/DiscImageCreator; chmod +x artifacts/DiscImageCreator; ls -l artifacts; file artifacts/DiscImageCreator"
     }
 
-    elseif ($env:APPVEYOR_BUILD_WORKER_IMAGE -in @("macOS-Mojave", "macOS-Sequoia")) {
+    elseif ($env:APPVEYOR_BUILD_WORKER_IMAGE -eq "macos-sequoia") {
         $ErrorActionPreference = "Stop"
 
         # Use the macOS SDK's zlib, CommonCrypto, CoreFoundation, and IOKit.
