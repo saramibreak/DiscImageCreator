@@ -684,7 +684,8 @@ static BOOL OutputRomElement(
 	}
 	else {
 		if (bDesync == SUB_DESYNC_TYPE::NoDesync) {
-			if (IsDataDisc(pDisc)) {
+			// .scm was already moved to .img if the 1st pregap has sync (see ProcessDescramble)
+			if (IsDataDisc(pDisc) && !(pDisc->SCSI.trkType & TRACK_TYPE::pregapAudioWithSyncIn1stTrack)) {
 				if (!CalcAndGetHash(pWriterSuppl, pExtArg, pDevice, pDisc, pszFullPath, CD_RAW_SECTOR_SIZE, _T(".scm"), 1, 1, bDesync, pHash)) {
 					return FALSE;
 				}

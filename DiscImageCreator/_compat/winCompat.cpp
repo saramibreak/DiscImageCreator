@@ -497,6 +497,13 @@ const char* PathFindExtensionA(const char* path)
 
 int MoveFileEx(const char* srcFile, const char* dstFile, int flag)
 {
+	// rename() always replaces an existing file, like MOVEFILE_REPLACE_EXISTING
+	UNREFERENCED_PARAMETER(flag);
+	return rename(srcFile, dstFile) == 0 ? TRUE : FALSE;
+}
+
+int CopyFile(const char* srcFile, const char* dstFile, int flag)
+{
 	FILE* fpR = NULL;
 	FILE* fpW = NULL;
 	if (flag == 0) {
@@ -535,11 +542,6 @@ int MoveFileEx(const char* srcFile, const char* dstFile, int flag)
 	fclose(fpR);
 	fclose(fpW);
 	return TRUE;
-}
-
-int CopyFile(const char* srcFile, const char* dstFile, int flag)
-{
-	return MoveFileEx(srcFile, dstFile, flag);
 }
 
 int _fseeki64(FILE* fp, LONGLONG ofs, int origin)
