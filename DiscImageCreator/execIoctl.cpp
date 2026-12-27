@@ -599,6 +599,23 @@ BOOL ScsiGetAddress(
 	return TRUE;
 }
 
+static UINT GetPlxtrReadCDDASize(
+	BYTE bySubCode
+) {
+	switch (bySubCode) {
+	case CDFLAG::_PLXTR_READ_CDDA::MainQ:
+		return CD_RAW_SECTOR_SIZE + 16;
+	case CDFLAG::_PLXTR_READ_CDDA::MainPack:
+		return CD_RAW_SECTOR_WITH_SUBCODE_SIZE;
+	case CDFLAG::_PLXTR_READ_CDDA::Raw:
+		return CD_RAW_READ_SUBCODE_SIZE;
+	case CDFLAG::_PLXTR_READ_CDDA::MainC2Raw:
+		return CD_RAW_SECTOR_WITH_C2_294_AND_SUBCODE_SIZE;
+	default:
+		return CD_RAW_SECTOR_SIZE;
+	}
+}
+
 BOOL ScsiPassThroughDirect(
 	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
@@ -754,6 +771,30 @@ BOOL ScsiPassThroughDirect(
 		*byScsiStatus = swb.taskStatus;
 		FreeAndNull(range);
 #endif
+	}
+	LPBYTE lpCmd = (LPBYTE)lpCdb;
+	if (bRet && *byScsiStatus == SCSISTAT_GOOD && lpCmd[0] == SCSIOP_PLXTR_READ_CDDA) {
+		// Some adapters return good status with less data than requested
+#if defined(_WIN32)
+		CONST DWORD dwTransferred = swb.Sptd.DataTransferLength;
+#elif defined(__linux__)
+		CONST DWORD dwTransferred = dwBufferLength - (DWORD)swb.io_hdr.resid;
+#elif defined(__APPLE__) && defined(__MACH__)
+		CONST DWORD dwTransferred = (DWORD)swb.transferCount;
+#endif
+		UINT uiExpected = GetPlxtrReadCDDASize(lpCmd[10]) * lpCmd[9];
+		if (uiExpected > (UINT)dwBufferLength) {
+			uiExpected = (UINT)dwBufferLength;
+		}
+		if (dwTransferred < uiExpected) {
+			if (bOutputMsg) {
+				CONST INT nLBA = (lpCmd[2] << 24) + (lpCmd[3] << 16) + (lpCmd[4] << 8) + lpCmd[5];
+				OutputLog(standardError | fileMainError
+					, "\r" STR_LBA "[F:%s][L:%ld]\n\tOpcode: %#02x\n\tShort transfer: %u/%u bytes\n"
+					, nLBA, (UINT)nLBA, pszFuncName, lLineNum, lpCmd[0], (UINT)dwTransferred, uiExpected);
+			}
+			*byScsiStatus = SCSISTAT_CHECK_CONDITION;
+		}
 	}
 	return bRet;
 }
