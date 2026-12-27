@@ -16,6 +16,8 @@
 #include "struct.h"
 #include "check.h"
 #include "convert.h"
+#include "execIoctl.h"
+#include "get.h"
 #include "output.h"
 
 // These global variable is declared at DiscImageCreator.cpp
@@ -1565,22 +1567,132 @@ BOOL ContainsC2Error(
 	return bRet;
 }
 
+#ifndef _WIN32
+static BOOL ReadIfoSectors(
+	PEXT_ARG pExtArg,
+	PDEVICE pDevice,
+	UINT uiLBA,
+	UINT uiSectors,
+	LPBYTE lpBuf
+) {
+	CDB::_READ12 cdb = {};
+	cdb.OperationCode = SCSIOP_READ12;
+	FOUR_BYTE LBA;
+	LBA.AsULong = uiLBA;
+	REVERSE_BYTES(&cdb.LogicalBlock, &LBA);
+	FOUR_BYTE transferLen;
+	transferLen.AsULong = uiSectors;
+	REVERSE_BYTES(&cdb.TransferLength, &transferLen);
+
+	BYTE byScsiStatus = 0;
+	return ScsiPassThroughDirect(pExtArg, pDevice, &cdb, CDB12GENERIC_LENGTH, lpBuf,
+		SCSI_XFER_IN, DISC_MAIN_DATA_SIZE * (DWORD)uiSectors, &byScsiStatus, _T(__FUNCTION__), __LINE__, FALSE)
+		&& byScsiStatus < SCSISTAT_CHECK_CONDITION;
+}
+
+static VOID GetExtent(
+	LPBYTE lpDirRec,
+	LPUINT lpuiPos,
+	LPUINT lpuiSectors
+) {
+	*lpuiPos = GetSizeOrUintForVolDesc(lpDirRec + 2, UINT_MAX);
+	CONST UINT uiSize = GetSizeOrUintForVolDesc(lpDirRec + 10, UINT_MAX);
+	// The size of a directory isn't always a multiple of the sector size
+	*lpuiSectors = uiSize / DISC_MAIN_DATA_SIZE + (uiSize % DISC_MAIN_DATA_SIZE != 0 ? 1 : 0);
+	// Directories and IFO files are much smaller than 16 MB, so don't read more if the size is wrong
+	CONST UINT uiMaxSectors = 16 * 1024 * 1024 / DISC_MAIN_DATA_SIZE;
+	if (*lpuiSectors > uiMaxSectors) {
+		*lpuiSectors = uiMaxSectors;
+	}
+}
+
+// Search a directory for a name. The position and the size of the directory are replaced with those of the found entry
+static BOOL FindInDirectory(
+	PEXT_ARG pExtArg,
+	PDEVICE pDevice,
+	LPCSTR pszName,
+	LPBYTE lpBuf,
+	LPUINT lpuiPos,
+	LPUINT lpuiSectors
+) {
+	CONST size_t stNameLen = strlen(pszName);
+	for (UINT uiSector = 0; uiSector < *lpuiSectors; uiSector++) {
+		// A directory has no empty sectors
+		if (!ReadIfoSectors(pExtArg, pDevice, *lpuiPos + uiSector, 1, lpBuf) || lpBuf[0] < MIN_LEN_DR) {
+			return FALSE;
+		}
+		for (UINT uiOfs = 0; uiOfs + MIN_LEN_DR <= DISC_MAIN_DATA_SIZE && lpBuf[uiOfs] >= MIN_LEN_DR; uiOfs += lpBuf[uiOfs]) {
+			LPBYTE lpDirRec = lpBuf + uiOfs;
+			LPCCH pszId = (LPCCH)&lpDirRec[33];
+			// The name of a file ends with a version, e.g. VIDEO_TS.IFO;1
+			if (uiOfs + 33 + lpDirRec[32] <= DISC_MAIN_DATA_SIZE && stNameLen <= lpDirRec[32] &&
+				!_strnicmp(pszId, pszName, stNameLen) && (stNameLen == lpDirRec[32] || pszId[stNameLen] == ';')) {
+				GetExtent(lpDirRec, lpuiPos, lpuiSectors);
+				return TRUE;
+			}
+		}
+	}
+	return FALSE;
+}
+
+// The disc can't be mounted while its device is opened exclusively, so read the file from the disc
+static FILE* OpenIfoFile(
+	PEXT_ARG pExtArg,
+	PDEVICE pDevice,
+	LPCSTR pszName
+) {
+	LPBYTE pBuf = NULL;
+	LPBYTE lpBuf = NULL;
+	if (!GetAlignedCallocatedBuffer(pDevice, &pBuf,
+		pDevice->uiMaxTransferLength, &lpBuf, _T(__FUNCTION__), __LINE__)) {
+		return NULL;
+	}
+	UINT uiPos = 0;
+	UINT uiLeft = 0;
+	BOOL bFound = ReadIfoSectors(pExtArg, pDevice, 16, 1, lpBuf) && !strncmp((LPCCH)&lpBuf[1], "CD001", 5);
+	if (bFound) {
+		// Directory record of the root directory
+		GetExtent(lpBuf + 156, &uiPos, &uiLeft);
+		bFound = FindInDirectory(pExtArg, pDevice, "VIDEO_TS", lpBuf, &uiPos, &uiLeft) &&
+			FindInDirectory(pExtArg, pDevice, pszName, lpBuf, &uiPos, &uiLeft);
+	}
+	FILE* fp = NULL;
+	if (bFound) {
+		fp = tmpfile();
+		if (!fp) {
+			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+		}
+	}
+	CONST UINT uiMaxSectors = pDevice->uiMaxTransferLength / DISC_MAIN_DATA_SIZE;
+	while (fp && uiLeft > 0) {
+		CONST UINT uiSectors = uiLeft < uiMaxSectors ? uiLeft : uiMaxSectors;
+		if (!ReadIfoSectors(pExtArg, pDevice, uiPos, uiSectors, lpBuf) ||
+			fwrite(lpBuf, DISC_MAIN_DATA_SIZE, uiSectors, fp) != uiSectors) {
+			// The tables can still be complete
+			break;
+		}
+		uiPos += uiSectors;
+		uiLeft -= uiSectors;
+	}
+	if (fp && fseek(fp, 0, SEEK_SET) != 0) {
+		FcloseAndNull(fp);
+	}
+	FreeAndNull(pBuf);
+	return fp;
+}
+#endif
+
 BOOL AnalyzeIfoFile(
+	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
 	PDISC pDisc
 ) {
 	BOOL bRet = TRUE;
 #ifdef _WIN32
+	UNREFERENCED_PARAMETER(pExtArg);
 	CONST size_t bufSize = 40;
-#else
-	CONST size_t bufSize = SIZE_OF_ARRAY(pDevice->drivepath) + 32;
-#endif
 	_TCHAR szBuf[bufSize] = {};
-#ifdef _WIN32
 	_sntprintf(szBuf, bufSize, _T("%c:\\VIDEO_TS\\VIDEO_TS.IFO"), pDevice->byDriveLetter);
-#else
-	_sntprintf(szBuf, bufSize, _T("%s/VIDEO_TS/VIDEO_TS.IFO"), pDevice->drivepath);
-#endif
 
 	if (PathFileExists(szBuf)) {
 		pDisc->DVD.discType = DISC_TYPE_DVD::video;
@@ -1590,6 +1702,12 @@ BOOL AnalyzeIfoFile(
 			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 			return FALSE;
 		}
+#else
+	_TCHAR szFnameAndExt[_MAX_FNAME + _MAX_EXT] = _T("VIDEO_TS.IFO");
+	FILE* fp = OpenIfoFile(pExtArg, pDevice, szFnameAndExt);
+	if (fp) {
+		pDisc->DVD.discType = DISC_TYPE_DVD::video;
+#endif
 		LPBYTE pSector = NULL;
 		LPUINT lpPgciStartByte = NULL;
 		try {
@@ -1628,15 +1746,17 @@ BOOL AnalyzeIfoFile(
 			for (WORD w = 1; w <= wNumOfTitleSets; w++) {
 #ifdef _WIN32
 				_sntprintf(szBuf, bufSize, _T("%c:\\VIDEO_TS\\VTS_%02d_0.IFO"), pDevice->byDriveLetter, w);
-#else
-				_sntprintf(szBuf, bufSize, _T("%s/VIDEO_TS/VTS_%02d_0.IFO"), pDevice->drivepath, w);
-#endif
 				if (PathFileExists(szBuf)) {
 					FILE* fpVts = CreateOrOpenFile(szBuf, NULL, NULL, szFnameAndExt, NULL, _T(".IFO"), _T("rb"), 0, 0);
 					if (!fpVts) {
 						OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 						break;
 					}
+#else
+				(void)_sntprintf(szFnameAndExt, SIZE_OF_ARRAY(szFnameAndExt), _T("VTS_%02d_0.IFO"), w);
+				FILE* fpVts = OpenIfoFile(pExtArg, pDevice, szFnameAndExt);
+				if (fpVts) {
+#endif
 					if (fread(pSector, sizeof(BYTE), DISC_MAIN_DATA_SIZE, fpVts) != DISC_MAIN_DATA_SIZE) {
 						FcloseAndNull(fpVts);
 						break;
@@ -1655,10 +1775,12 @@ BOOL AnalyzeIfoFile(
 					if (stBufSize < wByteOfPgciSrpTbl + 8) {
 						if (NULL == (pTmpBuf = (LPBYTE)realloc(pSector, wByteOfPgciSrpTbl + 8))) {
 							OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+							FcloseAndNull(fpVts);
 							throw FALSE;
 						}
 						else {
 							pSector = pTmpBuf;
+							stBufSize = wByteOfPgciSrpTbl + 8;
 						}
 					}
 					if (fread(pSector, sizeof(BYTE), 8 + wByteOfPgciSrpTbl, fpVts) != 8 + wByteOfPgciSrpTbl) {
@@ -1669,6 +1791,9 @@ BOOL AnalyzeIfoFile(
 					for (WORD x = 0; x < wNumOfPgciSrp; x++) {
 						lpPgciStartByte[x] = MAKEUINT(MAKEWORD(pSector[0xf + 8 * x], pSector[0xe + 8 * x])
 							, MAKEWORD(pSector[0xd + 8 * x], pSector[0xc + 8 * x]));
+						if (lpPgciStartByte[x] > stBufSize - 7) {
+							break;
+						}
 						INT nNumOfPrograms = pSector[lpPgciStartByte[x] + 2];
 						INT nNumOfCells = pSector[lpPgciStartByte[x] + 3];
 						UINT uiPlayBackTimeH = pSector[lpPgciStartByte[x] + 4];
@@ -1678,6 +1803,7 @@ BOOL AnalyzeIfoFile(
 							, szFnameAndExt, x + 1, nNumOfPrograms, nNumOfCells, uiPlayBackTimeH, uiPlayBackTimeM, uiPlayBackTimeS);
 						nPgcCnt++;
 					}
+					FcloseAndNull(fpVts);
 				}
 				else {
 					bRet = FALSE;

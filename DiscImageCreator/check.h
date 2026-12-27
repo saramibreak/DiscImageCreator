@@ -240,6 +240,7 @@ BOOL ContainsC2Error(
 );
 
 BOOL AnalyzeIfoFile(
+	PEXT_ARG pExtArg,
 	PDEVICE pDevice,
 	PDISC pDisc
 );

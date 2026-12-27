@@ -435,7 +435,7 @@ static int execForDumping(PEXEC_TYPE pExecType, PEXT_ARG pExtArg, _TCHAR* pszFul
 					if (!IsEnoughDiskSpaceForDump(pExecType, pDisc, szPath)) {
 						throw FALSE;
 					}
-					AnalyzeIfoFile(pDevice, pDisc);
+					AnalyzeIfoFile(pExtArg, pDevice, pDisc);
 
 					bRet = ReadDiscStructure(pExecType, pExtArg, pDevice, pDisc, pszFullPath, &hash);
 					if (pExtArg->byCmi) {
