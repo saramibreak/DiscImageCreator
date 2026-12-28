@@ -719,15 +719,15 @@ BOOL GetDVDProtectionCmd(
 #else
 		if (protect == css) {
 			ret = _sntprintf(pszStr, cmdSize,
-				_T("%s %s css %s"), szPathForCss, pDevice->drivepath, szPathForKey);
+				_T("\"%s\" %s css \"%s\""), szPathForCss, pDevice->drivepath, szPathForKey);
 		}
 		else if (protect == cppm) {
 			ret = _sntprintf(pszStr, cmdSize,
-				_T("%s %s cppm %s"), szPathForCss, pDevice->drivepath, szPathForKey);
+				_T("\"%s\" %s cppm \"%s\""), szPathForCss, pDevice->drivepath, szPathForKey);
 		}
 		else if (protect == cprm) {
 			ret = _sntprintf(pszStr, cmdSize,
-				_T("%s %s cprm %s"), szPathForCss, pDevice->drivepath, szPathForKey);
+				_T("\"%s\" %s cprm \"%s\""), szPathForCss, pDevice->drivepath, szPathForKey);
 		}
 #endif
 		if (ret < 0 || (size_t)ret >= cmdSize) {
