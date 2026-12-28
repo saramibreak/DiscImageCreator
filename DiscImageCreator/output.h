@@ -479,6 +479,11 @@ VOID OutputIntentionalSubchannel(
 	LPBYTE lpSubcode
 );
 
+VOID OutputVolDescUtf16LE(
+	const BYTE* src,
+	size_t units
+);
+
 VOID OutputLastErrorNumAndString(
 	LPCTSTR pszFuncName,
 	LONG lLineNum

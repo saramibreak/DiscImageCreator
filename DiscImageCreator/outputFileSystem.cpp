@@ -20,6 +20,23 @@
 #include "outputFileSystem.h"
 #include "_external/NonStandardFunction.h"
 
+// The longest name is 64 code units (Joliet volume set identifier).
+#define MAX_UTF16_UNITS (64U)
+
+static VOID OutputFsUtf16BE(
+	const BYTE* src,
+	size_t maxUnits
+) {
+	BYTE name[MAX_UTF16_UNITS * 2U] = {};
+	size_t units = 0;
+	while (units < maxUnits && (src[units * 2U] != 0 || src[units * 2U + 1U] != 0)) {
+		name[units * 2U] = src[units * 2U + 1U];
+		name[units * 2U + 1U] = src[units * 2U];
+		units++;
+	}
+	OutputVolDescUtf16LE(name, units);
+}
+
 static VOID OutputFsBootRecord(
 	LPBYTE lpBuf
 ) {
@@ -339,15 +356,11 @@ static VOID OutputFsVolumeDescriptorDetail(
 	pVolDesc->uiVolumeSpaceSize = GetSizeOrUintForVolDesc(lpBuf + 80, UINT(pDisc->SCSI.nAllLength * DISC_MAIN_DATA_SIZE));
 
 	if (lpBuf[0] == 2) {
-		WCHAR lpWBuf[32] = {};
-		for (INT i = 0, j = 8; i < 32; i++, j += 2) {
-			lpWBuf[i] = (WCHAR)((lpBuf[j] << 8) | (lpBuf[j + 1]));
-		}
-		OutputVolDescLog(
-			"\t                            System Identifier: %.16ls\n"
-			"\t                            Volume Identifier: %.16ls\n"
-			"\t                            Volume Space Size: %u\n"
-			, &lpWBuf[0], &lpWBuf[16], pVolDesc->uiVolumeSpaceSize);
+		OutputVolDescLog("\t                            System Identifier: ");
+		OutputFsUtf16BE(&lpBuf[8], 16);
+		OutputVolDescLog("\n\t                            Volume Identifier: ");
+		OutputFsUtf16BE(&lpBuf[40], 16);
+		OutputVolDescLog("\n\t                            Volume Space Size: %u\n", pVolDesc->uiVolumeSpaceSize);
 	}
 	else {
 		OutputVolDescLog(
@@ -398,31 +411,21 @@ static VOID OutputFsVolumeDescriptorDetail(
 	OutputFsDirectoryRecord(pExtArg, pDisc, lpBuf + 156, uiExtentPos, uiDataLen, fname, NULL, 0);
 
 	if (lpBuf[0] == 2) {
-		WCHAR lpWBuf[256] = {};
-		for (INT i = 0, j = 190; i < 256; i++, j += 2) {
-			lpWBuf[i] = (WCHAR)((lpBuf[j] << 8) | (lpBuf[j + 1]));
-		}
-		WCHAR lpWBufCopyright[18] = {};
-		for (INT i = 0, j = 702; i < 18; i++, j += 2) {
-			lpWBufCopyright[i] = (WCHAR)((lpBuf[j] << 8) | (lpBuf[j + 1]));
-		}
-		WCHAR lpWBufAbstract[18] = {};
-		for (INT i = 0, j = 739; i < 18; i++, j += 2) {
-			lpWBufAbstract[i] = (WCHAR)((lpBuf[j] << 8) | (lpBuf[j + 1]));
-		}
-		WCHAR lpWBufBibliographic[18] = {};
-		for (INT i = 0, j = 776; i < 18; i++, j += 2) {
-			lpWBufBibliographic[i] = (WCHAR)((lpBuf[j] << 8) | (lpBuf[j + 1]));
-		}
-		OutputVolDescLog(
-			"\t                        Volume Set Identifier: %.64ls\n"
-			"\t                         Publisher Identifier: %.64ls\n"
-			"\t                     Data Preparer Identifier: %.64ls\n"
-			"\t                       Application Identifier: %.64ls\n"
-			"\t                    Copyright File Identifier: %.18ls\n"
-			"\t                     Abstract File Identifier: %.18ls\n"
-			"\t                Bibliographic File Identifier: %.18ls\n"
-			, &lpWBuf[0], &lpWBuf[64], &lpWBuf[128], &lpWBuf[192], &lpWBufCopyright[0], &lpWBufAbstract[0], &lpWBufBibliographic[0]);
+		OutputVolDescLog("\t                        Volume Set Identifier: ");
+		OutputFsUtf16BE(&lpBuf[190], 64);
+		OutputVolDescLog("\n\t                         Publisher Identifier: ");
+		OutputFsUtf16BE(&lpBuf[318], 64);
+		OutputVolDescLog("\n\t                     Data Preparer Identifier: ");
+		OutputFsUtf16BE(&lpBuf[446], 64);
+		OutputVolDescLog("\n\t                       Application Identifier: ");
+		OutputFsUtf16BE(&lpBuf[574], 64);
+		OutputVolDescLog("\n\t                    Copyright File Identifier: ");
+		OutputFsUtf16BE(&lpBuf[702], 18);
+		OutputVolDescLog("\n\t                     Abstract File Identifier: ");
+		OutputFsUtf16BE(&lpBuf[739], 18);
+		OutputVolDescLog("\n\t                Bibliographic File Identifier: ");
+		OutputFsUtf16BE(&lpBuf[776], 18);
+		OutputVolDescLog("\n");
 	}
 	else {
 		OutputVolDescLog(
@@ -920,11 +923,13 @@ VOID OutputFsExFATDirectoryEntry0x83(
 		"%sVolume Label Directory Entry\n"
 		"%s\t                EntryType: %02x\n"
 		"%s\t           CharacterCount: %02x\n"
-		"%s\t              VolumeLabel: %.22" CHARWIDTH "s\n"
+		"%s\t              VolumeLabel: "
 		, &pTab[0], &pTab[0], lpBuf[i * 32]
 		, &pTab[0], lpBuf[i * 32 + 1]
-		, &pTab[0], &lpBuf[i * 32 + 2]
+		, &pTab[0]
 	);
+	OutputVolDescUtf16LE(&lpBuf[i * 32 + 2], GetUtf16LELength(&lpBuf[i * 32 + 2], 11));
+	OutputVolDescLog("\n");
 }
 
 VOID OutputFsExFATDirectoryEntry0x85(
@@ -1082,12 +1087,7 @@ VOID OutputFsExFATDirectoryEntry0xc1(
 		return;
 	}
 	const BYTE* src = lpBuf + i * 32 + 2;
-	size_t units = 0;
-	while (units < 15U && ReadUtf16LE(src + units * 2U) != 0) {
-		units++;
-	}
-	WCHAR fnameW[16] = {};
-	BOOL valid = Utf16LEToWide(src, units, fnameW, SIZE_OF_ARRAY(fnameW));
+	const size_t units = GetUtf16LELength(src, 15);
 	if (*bName1st) {
 		OutputVolDescLog(
 			"%sFile Name Directory Entry\n"
@@ -1098,26 +1098,7 @@ VOID OutputFsExFATDirectoryEntry0xc1(
 			, &pTab[0], lpBuf[i * 32 + 1], &pTab[0]);
 		*bName1st = FALSE;
 	}
-#ifdef UNICODE
-	if (valid) {
-		OutputVolDescLog("%ls", fnameW);
-	}
-#else
-	CHAR fname[61] = {};
-	if (valid && WideCharToMultiByte(CP_UTF8, 0, fnameW, -1,
-		fname, sizeof(fname), NULL, NULL)) {
-		OutputVolDescLog("%s", fname);
-	}
-	else {
-		valid = FALSE;
-	}
-#endif
-	if (!valid) {
-		// Preserve raw units when a surrogate pair spans two entries or is invalid.
-		for (size_t n = 0; n < units; n++) {
-			OutputVolDescLog("\\u%04x", (UINT)ReadUtf16LE(src + n * 2U));
-		}
-	}
+	OutputVolDescUtf16LE(src, units);
 }
 
 // https://web.archive.org/web/20090307042249/http://developer.apple.com/documentation/mac/Devices/Devices-121.html
@@ -2164,19 +2145,24 @@ static VOID OutputFsFileIdentifierDescriptor(
 //	} while (uiOfs < uiExtLen);
 }
 
-static VOID ConvUTF16toUTF8(
+static VOID OutputFsDstring(
 	LPCCH nest,
-	BYTE byFlag,
-	LPBYTE pIn,
-	INT nInSize,
-	WCHAR* pWOut
+	LPCCH title,
+	LPBYTE lpBuf,
+	INT nSize
 ) {
-	OutputVolDescLog("%" CHARWIDTH "sCompression ID: %02u, ", nest, byFlag);
-	if (byFlag == 16) {
-		for (INT i = 0, j = 0; i < nInSize; i++, j += 2) {
-			pWOut[i] = (WCHAR)((pIn[j] << 8) | (pIn[j + 1]));
+	OutputVolDescLog("%" CHARWIDTH "sCompression ID: %02u, %" CHARWIDTH "s: ", nest, lpBuf[0], title);
+	if (lpBuf[0] == 16) {
+		OutputFsUtf16BE(&lpBuf[1], (size_t)(nSize - 1) / 2U);
+	}
+	else {
+		// one byte per character, up to U+00FF; the last byte of the field is the length
+		for (INT i = 1; i < nSize - 1 && lpBuf[i] != 0; i++) {
+			const BYTE ch[2] = { lpBuf[i], 0 };
+			OutputVolDescUtf16LE(ch, 1);
 		}
 	}
+	OutputVolDescLog("\n");
 }
 
 static VOID OutputFsFileSetDescriptor(
@@ -2201,45 +2187,16 @@ static VOID OutputFsFileSetDescriptor(
 	);
 	OutputFsCharspec("\t\t                ", lpBuf + 48);
 
-	WCHAR tmpW[128] = {};
-	ConvUTF16toUTF8("\t", lpBuf[112], &lpBuf[113], 127, tmpW);
-	if (lpBuf[112] == 16) {
-		OutputVolDescLog("Logical Volume Identifier: %.63ls\n", tmpW);
-		ZeroMemory(tmpW, sizeof(tmpW));
-	}
-	else {
-		OutputVolDescLog("Logical Volume Identifier: %.127" CHARWIDTH "s\n", &lpBuf[113]);
-	}
+	OutputFsDstring("\t", "Logical Volume Identifier", &lpBuf[112], 128);
 
 	OutputVolDescLog("\t                       File Set Character Set\n");
 	OutputFsCharspec("\t\t                ", lpBuf + 240);
 
-	ConvUTF16toUTF8("\t", lpBuf[304], &lpBuf[305], 31, tmpW);
-	if (lpBuf[304] == 16) {
-		OutputVolDescLog("      File Set Identifier: %.15ls\n", tmpW);
-		ZeroMemory(tmpW, sizeof(tmpW));
-	}
-	else {
-		OutputVolDescLog("      File Set Identifier: %.31" CHARWIDTH "s\n", &lpBuf[305]);
-	}
+	OutputFsDstring("\t", "      File Set Identifier", &lpBuf[304], 32);
 
-	ConvUTF16toUTF8("\t", lpBuf[336], &lpBuf[337], 31, tmpW);
-	if (lpBuf[336] == 16) {
-		OutputVolDescLog("Copyright File Identifier: %.15ls\n", tmpW);
-		ZeroMemory(tmpW, sizeof(tmpW));
-	}
-	else {
-		OutputVolDescLog("Copyright File Identifier: %.31" CHARWIDTH "s\n", &lpBuf[337]);
-	}
+	OutputFsDstring("\t", "Copyright File Identifier", &lpBuf[336], 32);
 
-	ConvUTF16toUTF8("\t", lpBuf[368], &lpBuf[369], 31, tmpW);
-	if (lpBuf[368] == 16) {
-		OutputVolDescLog(" Abstract File Identifier: %.15ls\n", tmpW);
-		ZeroMemory(tmpW, sizeof(tmpW));
-	}
-	else {
-		OutputVolDescLog(" Abstract File Identifier: %.31" CHARWIDTH "s\n", &lpBuf[369]);
-	}
+	OutputFsDstring("\t", " Abstract File Identifier", &lpBuf[368], 32);
 
 	OutputVolDescLog("\t                           Root Directory ICB\n");
 	OutputFsLongAllocationDescriptor("\t\t                       ", lpBuf + 400);
@@ -2354,14 +2311,7 @@ static VOID OutputFsLogicalVolumeDescriptor(
 	);
 	OutputFsCharspec("\t\t                ", lpBuf + 20);
 
-	WCHAR tmpW[128] = {};
-	ConvUTF16toUTF8("\t", lpBuf[84], &lpBuf[85], 127, tmpW);
-	if (lpBuf[84] == 16) {
-		OutputVolDescLog("Logical Volume Identifier: %.63ls\n", tmpW);
-	}
-	else {
-		OutputVolDescLog("Logical Volume Identifier: %.127" CHARWIDTH "s\n", &lpBuf[85]);
-	}
+	OutputFsDstring("\t", "Logical Volume Identifier", &lpBuf[84], 128);
 	OutputVolDescLog(
 		"\t                           Logical Block Size: %u\n"
 		"\t                            Domain Identifier\n"
@@ -2534,38 +2484,10 @@ static VOID OutputFsImplementationUseVolumeDescriptor(
 	OutputVolDescLog("\t              Logical Volume Information Charset\n");
 	OutputFsCharspec("\t\t                   ", lpBuf + nOfs);
 
-	WCHAR tmpW[128] = {};
-	ConvUTF16toUTF8("\t   ", lpBuf[nOfs + 64], &lpBuf[nOfs + 65], 127, tmpW);
-	if (lpBuf[nOfs + 64] == 16) {
-		OutputVolDescLog("Logical Volume Identifier: %.63ls\n", tmpW);
-		ZeroMemory(tmpW, sizeof(tmpW));
-	}
-	else {
-		OutputVolDescLog("Logical Volume Identifier: %.127" CHARWIDTH "s\n", &lpBuf[nOfs + 65]);
-	}
-	ConvUTF16toUTF8("\t", lpBuf[nOfs + 192], &lpBuf[nOfs + 193], 36, tmpW);
-	if (lpBuf[nOfs + 192] == 16) {
-		OutputVolDescLog("Logical Volume Information 1: %.18ls\n", tmpW);
-		ZeroMemory(tmpW, sizeof(tmpW));
-	}
-	else {
-		OutputVolDescLog("Logical Volume Information 1: %.36" CHARWIDTH "s\n", &lpBuf[nOfs + 193]);
-	}
-	ConvUTF16toUTF8("\t", lpBuf[nOfs + 228], &lpBuf[nOfs + 229], 36, tmpW);
-	if (lpBuf[nOfs + 228] == 16) {
-		OutputVolDescLog("Logical Volume Information 2: %.18ls\n", tmpW);
-		ZeroMemory(tmpW, sizeof(tmpW));
-	}
-	else {
-		OutputVolDescLog("Logical Volume Information 2: %.36" CHARWIDTH "s\n", &lpBuf[nOfs + 229]);
-	}
-	ConvUTF16toUTF8("\t", lpBuf[nOfs + 264], &lpBuf[nOfs + 265], 36, tmpW);
-	if (lpBuf[nOfs + 264] == 16) {
-		OutputVolDescLog("Logical Volume Information 3: %.18ls\n", tmpW);
-	}
-	else {
-		OutputVolDescLog("Logical Volume Information 3: %.36" CHARWIDTH "s\n", &lpBuf[nOfs + 265]);
-	}
+	OutputFsDstring("\t   ", "Logical Volume Identifier", &lpBuf[nOfs + 64], 128);
+	OutputFsDstring("\t", "Logical Volume Information 1", &lpBuf[nOfs + 192], 36);
+	OutputFsDstring("\t", "Logical Volume Information 2", &lpBuf[nOfs + 228], 36);
+	OutputFsDstring("\t", "Logical Volume Information 3", &lpBuf[nOfs + 264], 36);
 	OutputVolDescLog("\t                                 Implemention ID\n");
 	OutputFsRegid("\t\t                           ", lpBuf + 352);
 
@@ -2608,15 +2530,7 @@ static VOID OutputFsPrimaryVolumeDescriptorForUDF(
 		, MAKEUINT(MAKEWORD(lpBuf[16], lpBuf[17]), MAKEWORD(lpBuf[18], lpBuf[19]))
 		, MAKEUINT(MAKEWORD(lpBuf[20], lpBuf[21]), MAKEWORD(lpBuf[22], lpBuf[23]))
 	);
-	WCHAR tmpW[128] = {};
-	ConvUTF16toUTF8("\t          ", lpBuf[24], &lpBuf[25], 31, tmpW);
-	if (lpBuf[24] == 16) {
-		OutputVolDescLog("Volume Identifier: %.15ls\n", tmpW);
-		ZeroMemory(tmpW, sizeof(tmpW));
-	}
-	else {
-		OutputVolDescLog("Volume Identifier: %.31" CHARWIDTH "s\n", &lpBuf[25]);
-	}
+	OutputFsDstring("\t          ", "Volume Identifier", &lpBuf[24], 32);
 	OutputVolDescLog(
 		"\t                         Volume Sequence Number: %u\n"
 		"\t                 Maximum Volume Sequence Number: %u\n"
@@ -2631,13 +2545,7 @@ static VOID OutputFsPrimaryVolumeDescriptorForUDF(
 		, MAKEUINT(MAKEWORD(lpBuf[64], lpBuf[65]), MAKEWORD(lpBuf[66], lpBuf[67]))
 		, MAKEUINT(MAKEWORD(lpBuf[68], lpBuf[69]), MAKEWORD(lpBuf[70], lpBuf[71]))
 	);
-	ConvUTF16toUTF8("\t      ", lpBuf[72], &lpBuf[73], 127, tmpW);
-	if (lpBuf[72] == 16) {
-		OutputVolDescLog("Volume Set Identifier: %.63ls\n", tmpW);
-	}
-	else {
-		OutputVolDescLog("Volume Set Identifier: %.127" CHARWIDTH "s\n", &lpBuf[73]);
-	}
+	OutputFsDstring("\t      ", "Volume Set Identifier", &lpBuf[72], 128);
 	OutputVolDescLog("\t                       Descriptor Character Set\n");
 	OutputFsCharspec("\t\t                  ", lpBuf + 200);
 

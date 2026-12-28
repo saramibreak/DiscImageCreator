@@ -55,7 +55,7 @@ VOID OutputResourceDirectory(
 	UINT uiResourceVirtualAddress,
 	UINT uiOfs,
 	UINT uiOfsToDir,
-	LPWCH lpwszFileVer,
+	_TCHAR* pszFileVer,
 	_TCHAR* pTab
 );
 

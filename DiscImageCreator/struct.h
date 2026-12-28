@@ -671,7 +671,7 @@ typedef struct {
 	WORD             wLength;
 	WORD             wValueLength;
 	WORD             wType;
-	WCHAR            szKey[16];
+	WORD             szKey[16];
 	WORD             Padding1;
 	VS_FIXEDFILEINFO Value;
 } VS_VERSIONINFO, *PVS_VERSIONINFO;
@@ -681,7 +681,7 @@ typedef struct {
 	WORD        wLength;
 	WORD        wValueLength;
 	WORD        wType;
-	WCHAR       szKey[15];
+	WORD        szKey[15];
 } StringFileInfo;
 
 // https://docs.microsoft.com/en-us/windows/win32/menurc/stringtable
@@ -689,7 +689,7 @@ typedef struct {
 	WORD   wLength;
 	WORD   wValueLength;
 	WORD   wType;
-	WCHAR  szKey[9];
+	WORD   szKey[9];
 } StringTable;
 
 // https://docs.microsoft.com/en-us/windows/win32/menurc/string-str
@@ -702,7 +702,7 @@ typedef struct {
 	WORD  wValueLength;
 	WORD  wType;
 #if !defined(__midl)
-	WCHAR szKey[0];
+	WORD  szKey[0];
 #endif
 } String, *PString;
 #ifdef _MSC_VER

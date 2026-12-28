@@ -623,13 +623,30 @@ VOID OutputImportDirectory(
 	}
 }
 
+static BOOL IsUtf16LEKey(
+	const BYTE* src,
+	size_t units,
+	LPCCH key
+) {
+	const size_t len = strlen(key);
+	if (units < len) {
+		return FALSE;
+	}
+	for (size_t i = 0; i < len; i++) {
+		if (ReadUtf16LE(src + i * 2U) != (UINT16)key[i]) {
+			return FALSE;
+		}
+	}
+	return TRUE;
+}
+
 VOID OutputResourceDirectory(
 	LPBYTE lpBuf,
 	size_t stBufSize,
 	UINT uiResourceVirtualAddress,
 	UINT uiOfs,
 	UINT uiOfsToDir,
-	LPWCH lpwszFileVer,
+	_TCHAR* pszFileVer,
 	_TCHAR* pTab
 ) {
 	size_t stTmpOfs = uiOfs + uiOfsToDir;
@@ -686,14 +703,17 @@ VOID OutputResourceDirectory(
 
 		if (dir->NameIsString) {
 			stTmpOfs = uiOfs + dir->NameOffset;
-			if (stBufSize < stTmpOfs) {
+			if (stBufSize < stTmpOfs + sizeof(WORD)) {
 				OutputVolDescLog("Offset is over the bufsize [%zu < %zu][L:%d]\n", stBufSize, stTmpOfs, __LINE__);
 				return;
 			}
-			OutputVolDescLog(
-				"%s\t                 Name: %08x (%" CHARWIDTH "s)\n"
-				, pTab, (UINT)dir->Name, &lpBuf[stTmpOfs]
-			);
+			// the length comes first, then the name without a terminator
+			const size_t nameLen = ReadUtf16LE(&lpBuf[stTmpOfs]);
+			stTmpOfs += sizeof(WORD);
+			const size_t maxLen = (stBufSize - stTmpOfs) / sizeof(WORD);
+			OutputVolDescLog("%s\t                 Name: %08x (", pTab, (UINT)dir->Name);
+			OutputVolDescUtf16LE(&lpBuf[stTmpOfs], nameLen < maxLen ? nameLen : maxLen);
+			OutputVolDescLog(")\n");
 		}
 		else {
 			OutputVolDescLog(
@@ -705,7 +725,7 @@ VOID OutputResourceDirectory(
 				"%s\t    OffsetToDirectory: %08x\n", pTab, (UINT)dir->OffsetToDirectory);
 			size_t idx = _tcslen(&pTab[0]);
 			pTab[idx] = _T('\t');
-			OutputResourceDirectory(lpBuf, stBufSize, uiResourceVirtualAddress, uiOfs, dir->OffsetToDirectory, lpwszFileVer, pTab);
+			OutputResourceDirectory(lpBuf, stBufSize, uiResourceVirtualAddress, uiOfs, dir->OffsetToDirectory, pszFileVer, pTab);
 			pTab[idx] = 0;
 		}
 		else {
@@ -734,37 +754,41 @@ VOID OutputResourceDirectory(
 				return;
 			}
 			PFILE_VERSIONINFO finfo = (PFILE_VERSIONINFO)&lpBuf[stTmpOfs];
-			if (!wcsncmp(finfo->ver.szKey, L"VS_VERSION_INFO", 15)) {
+			if (stBufSize - stTmpOfs >= sizeof(FILE_VERSIONINFO) &&
+				IsUtf16LEKey((const BYTE*)finfo->ver.szKey, SIZE_OF_ARRAY(finfo->ver.szKey), "VS_VERSION_INFO")) {
 				size_t stOfs = 0;
 				do {
 					stTmpOfs = uiOfs + data->OffsetToData - uiResourceVirtualAddress + sizeof(FILE_VERSIONINFO) + stOfs;
-					if (stBufSize < stTmpOfs) {
+					if (stBufSize < stTmpOfs + sizeof(String)) {
 						OutputVolDescLog("Offset is over the bufsize [%zu < %zu][L:%d]\n", stBufSize, stTmpOfs, __LINE__);
 						return;
 					}
 					PString pstr = (PString)&lpBuf[stTmpOfs];
-					if (!wcsncmp(pstr->szKey, L"VarFileInfo", 11) ||
+					const BYTE* key = (const BYTE*)pstr->szKey;
+					const size_t maxUnits = (stBufSize - stTmpOfs - sizeof(String)) / sizeof(WORD);
+					const size_t keyLen = GetUtf16LELength(key, maxUnits);
+					if (IsUtf16LEKey(key, keyLen, "VarFileInfo") ||
 						pstr->wLength == 0) {
 						break;
 					}
 					else {
-						OutputVolDescLog("%s\t               String: %ls - ", pTab, pstr->szKey);
-						size_t len = wcslen(pstr->szKey) + 1;
-						if (pstr->szKey[len] == '\0') {
+						OutputVolDescLog("%s\t               String: ", pTab);
+						OutputVolDescUtf16LE(key, keyLen);
+						OutputVolDescLog(" - ");
+						size_t len = keyLen + 1;
+						if (len < maxUnits && pstr->szKey[len] == 0) {
 							len++;
 						}
-						if (pstr->wLength > len * sizeof(WCHAR) + sizeof(pstr->wLength) + sizeof(pstr->wValueLength) + sizeof(pstr->wType)) {
-							OutputVolDescLog("%ls", &pstr->szKey[len]);
+						const BYTE* value = key + len * sizeof(WORD);
+						const size_t valueLen = len < maxUnits ? GetUtf16LELength(value, maxUnits - len) : 0;
+						const BOOL bValue = valueLen > 0 && pstr->wLength > len * sizeof(WORD) + sizeof(String);
+						if (bValue) {
+							OutputVolDescUtf16LE(value, valueLen);
 						}
 						OutputVolDescLog("\n");
-						if (!wcsncmp(pstr->szKey, L"FileVersion", 11)) {
-							size_t flen = wcslen(&pstr->szKey[len]);
-							if (flen < FILE_VERSION_SIZE) {
-								wcsncpy(lpwszFileVer, &pstr->szKey[len], flen);
-							}
-							else {
-								OutputVolDescLog("FileVersion is over the bufsize [%d < %zu]\n", FILE_VERSION_SIZE, flen);
-							}
+						if (bValue && IsUtf16LEKey(key, keyLen, "FileVersion") &&
+							!Utf16LEToText(value, valueLen, pszFileVer, FILE_VERSION_SIZE)) {
+							OutputVolDescLog("FileVersion is too long or invalid\n");
 						}
 					}
 					stOfs += (pstr->wLength + 3U) & ~3U;

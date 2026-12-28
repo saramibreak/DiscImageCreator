@@ -1831,10 +1831,10 @@ static BOOL ReadExeFromFile(
 					OutputMainChannel(fileMainInfo, lpBuf, NULL, 0, readsize);
 					_TCHAR szTab[256] = {};
 					szTab[0] = _T('\t');
-					WCHAR wszFileVer[FILE_VERSION_SIZE] = { 0 };
-					OutputResourceDirectory(lpBuf, readsize, uiResourceVirtualAddress, 0, 0, wszFileVer, szTab);
-					if (wszFileVer[0] != 0 && _tcscasestr(szFileName, _T(".EXE"))) {
-						OutputLog(standardOut | fileDisc, " %s: File Version %ls\n", szFileName, wszFileVer);
+					_TCHAR szFileVer[FILE_VERSION_SIZE] = { 0 };
+					OutputResourceDirectory(lpBuf, readsize, uiResourceVirtualAddress, 0, 0, szFileVer, szTab);
+					if (szFileVer[0] != 0 && _tcscasestr(szFileName, _T(".EXE"))) {
+						OutputLog(standardOut | fileDisc, " %s: File Version %s\n", szFileName, szFileVer);
 					}
 				}
 
@@ -2568,10 +2568,10 @@ BOOL ReadCDForCheckingExe(
 							OutputMainChannel(fileMainInfo, lpBuf, NULL, nResSection, uiResourceSectorSize);
 							_TCHAR szTab[256] = {};
 							szTab[0] = _T('\t');
-							WCHAR wszFileVer[FILE_VERSION_SIZE] = { 0 };
-							OutputResourceDirectory(lpBuf, uiResourceSectorSize, uiResourceVirtualAddress, uiResourceDataOfs, 0, wszFileVer, szTab);
-							if (wszFileVer[0] != 0 && strcasestr(pDisc->PROTECT.pNameForExe[n], ".EXE")) {
-								OutputLog(standardOut | fileDisc, " %" CHARWIDTH "s: File Version %ls\n", pDisc->PROTECT.pNameForExe[n], wszFileVer);
+							_TCHAR szFileVer[FILE_VERSION_SIZE] = { 0 };
+							OutputResourceDirectory(lpBuf, uiResourceSectorSize, uiResourceVirtualAddress, uiResourceDataOfs, 0, szFileVer, szTab);
+							if (szFileVer[0] != 0 && strcasestr(pDisc->PROTECT.pNameForExe[n], ".EXE")) {
+								OutputLog(standardOut | fileDisc, " %" CHARWIDTH "s: File Version %s\n", pDisc->PROTECT.pNameForExe[n], szFileVer);
 							}
 						}
 					}
