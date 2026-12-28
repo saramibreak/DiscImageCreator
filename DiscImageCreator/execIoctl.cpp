@@ -787,6 +787,7 @@ BOOL ScsiPassThroughDirect(
 			uiExpected = (UINT)dwBufferLength;
 		}
 		if (dwTransferred < uiExpected) {
+			CONST INT nLBA = (lpCmd[2] << 24) + (lpCmd[3] << 16) + (lpCmd[4] << 8) + lpCmd[5];
 			// Some Prolific USB bridges (e.g. PL2773) take D8 as their own command when the LBA ends in 067B
 			// and return good status without data. Read this sector together with the previous one to reach the drive
 			if (lpCmd[4] == 0x06 && lpCmd[5] == 0x7b) {
@@ -818,10 +819,15 @@ BOOL ScsiPassThroughDirect(
 					}
 				}
 				FreeAndNull(pBuf);
+				if (bOutputMsg && bRet && *byScsiStatus == SCSISTAT_GOOD) {
+					OutputLog(standardError | fileMainError
+						, "\r" STR_LBA "D8 returned %u/%u bytes\n"
+						"\tRead LBA %d and %d in one command instead, LBA %d dropped (known issue with Prolific USB bridges)\n"
+						, nLBA, (UINT)nLBA, (UINT)dwTransferred, uiExpected, nLBA - 1, nLBA, nLBA - 1);
+				}
 				return bRet;
 			}
 			if (bOutputMsg) {
-				CONST INT nLBA = (lpCmd[2] << 24) + (lpCmd[3] << 16) + (lpCmd[4] << 8) + lpCmd[5];
 				OutputLog(standardError | fileMainError
 					, "\r" STR_LBA "[F:%s][L:%ld]\n\tOpcode: %#02x\n\tShort transfer: %u/%u bytes\n"
 					, nLBA, (UINT)nLBA, pszFuncName, lLineNum, lpCmd[0], (UINT)dwTransferred, uiExpected);
