@@ -787,6 +787,39 @@ BOOL ScsiPassThroughDirect(
 			uiExpected = (UINT)dwBufferLength;
 		}
 		if (dwTransferred < uiExpected) {
+			// Some Prolific USB bridges (e.g. PL2773) take D8 as their own command when the LBA ends in 067B
+			// and return good status without data. Read this sector together with the previous one to reach the drive
+			if (lpCmd[4] == 0x06 && lpCmd[5] == 0x7b) {
+				CONST UINT uiSectorSize = GetPlxtrReadCDDASize(lpCmd[10]);
+				CONST UINT uiFirstLen = uiExpected < uiSectorSize ? uiExpected : uiSectorSize;
+				CONST UINT uiRestLen = uiExpected - uiFirstLen;
+				LPBYTE pBuf = NULL;
+				LPBYTE lpBuf = NULL;
+				if (!GetAlignedCallocatedBuffer(pDevice, &pBuf,
+					uiSectorSize * 2 + uiRestLen, &lpBuf, _T(__FUNCTION__), __LINE__)) {
+					return FALSE;
+				}
+				BYTE newCdb[CDB12GENERIC_LENGTH] = {};
+				memcpy(newCdb, lpCmd, CDB12GENERIC_LENGTH);
+				newCdb[5] = 0x7a;
+				newCdb[9] = 2;
+				bRet = ScsiPassThroughDirect(pExtArg, pDevice, newCdb, CDB12GENERIC_LENGTH, lpBuf,
+					nDataDirection, (DWORD)uiSectorSize * 2, byScsiStatus, pszFuncName, lLineNum, bOutputMsg);
+				if (bRet && *byScsiStatus == SCSISTAT_GOOD) {
+					memcpy(pvBuffer, lpBuf + uiSectorSize, uiFirstLen);
+					if (uiRestLen > 0) {
+						newCdb[5] = 0x7c;
+						newCdb[9] = (BYTE)(lpCmd[9] - 1);
+						bRet = ScsiPassThroughDirect(pExtArg, pDevice, newCdb, CDB12GENERIC_LENGTH, lpBuf,
+							nDataDirection, uiRestLen, byScsiStatus, pszFuncName, lLineNum, bOutputMsg);
+						if (bRet && *byScsiStatus == SCSISTAT_GOOD) {
+							memcpy((LPBYTE)pvBuffer + uiFirstLen, lpBuf, uiRestLen);
+						}
+					}
+				}
+				FreeAndNull(pBuf);
+				return bRet;
+			}
 			if (bOutputMsg) {
 				CONST INT nLBA = (lpCmd[2] << 24) + (lpCmd[3] << 16) + (lpCmd[4] << 8) + lpCmd[5];
 				OutputLog(standardError | fileMainError
