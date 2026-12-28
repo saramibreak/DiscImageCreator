@@ -1320,7 +1320,7 @@ BOOL ExecReadingKey(
 		INT ret = 0;
 		if (GetDVDProtectionCmd(pDevice, str, SIZE_OF_ARRAY(str), protect, pszPath)) {
 			ret = _tsystem(str);
-			if (ret == 1) {
+			if (ret != 0) {
 				throw FALSE;
 			}
 		}

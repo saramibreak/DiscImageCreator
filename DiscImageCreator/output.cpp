@@ -92,6 +92,9 @@ FILE* CreateOrOpenFile(
 		_tcsncpy(pszOutPath, szDstPath, _MAX_PATH);
 	}
 	FILE* fp = _tfopen(szDstPath, pszMode);
+	if (!fp) {
+		return NULL;
+	}
 #ifndef _WIN32
 	if (geteuid() == 0) {
 		uid_t uid; gid_t gid;
