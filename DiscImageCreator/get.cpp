@@ -593,7 +593,7 @@ BOOL GetEccEdcCmd(
 				_T("\"\"%s\" %s %s \"%s\"\""), szPathForEcc, pszCmd, pszType, pszImgPath);
 #else
 			_sntprintf(pszStr, cmdSize,
-				_T("%s %s %s \"%s\""), szPathForEcc, pszCmd, pszType, pszImgPath);
+				_T("\"%s\" %s %s \"%s\""), szPathForEcc, pszCmd, pszType, pszImgPath);
 #endif
 		}
 		else if (!_tcscmp(pszCmd, _T("fix"))) {
@@ -603,7 +603,7 @@ BOOL GetEccEdcCmd(
 				szPathForEcc, pszCmd, pszType, pszImgPath, nStartLBA, nEndLBA);
 #else
 			_sntprintf(pszStr, cmdSize,
-				_T("%s %s %s \"%s\" %d %d"),
+				_T("\"%s\" %s %s \"%s\" %d %d"),
 				szPathForEcc, pszCmd, pszType, pszImgPath, nStartLBA, nEndLBA);
 #endif
 		}
@@ -629,8 +629,8 @@ BOOL GetUnscCmd(
 	_TCHAR szPathForLog[_MAX_PATH] = {};
 
 	_tsplitpath(pszPath, szDrive, szDir, szFname, NULL);
-	_tmakepath(szPathForIso, szDrive, szDir, szFname, _T("iso"));
-	_tmakepath(szPathForLog, szDrive, szDir, szFname, _T("txt"));
+	_tmakepath(szPathForIso, szDrive, szDir, szFname, _T(".iso"));
+	_tmakepath(szPathForLog, szDrive, szDir, szFname, _T(".txt"));
 
 	_TCHAR szPathForUnsc[_MAX_PATH] = {};
 #ifdef _WIN32
@@ -645,7 +645,7 @@ BOOL GetUnscCmd(
 			szPathForUnsc, pszPath, szPathForIso, nType, szPathForLog);
 #else
 		INT ret = _sntprintf(pszStr, cmdSize,
-			_T("%s %s %s %d > %s 2>&1"),
+			_T("\"%s\" \"%s\" \"%s\" %d > \"%s\" 2>&1"),
 			szPathForUnsc, pszPath, szPathForIso, nType, szPathForLog);
 #endif
 		if (ret < 0 || (size_t)ret >= cmdSize) {
