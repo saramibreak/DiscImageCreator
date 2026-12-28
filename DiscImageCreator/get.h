@@ -90,10 +90,12 @@ UINT64 GetFileSize64(
 	FILE *fp
 );
 
+#ifdef _WIN32
 BOOL GetDiscSize(
 	LPTSTR path,
 	PUINT64 lpSize
 );
+#endif
 
 WORD GetSizeOrWordForVolDesc(
 	LPBYTE lpBuf

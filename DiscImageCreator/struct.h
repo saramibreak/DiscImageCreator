@@ -406,6 +406,7 @@ typedef struct _DISC {
 		UINT uiXboxLayer1SectorLength;
 		UINT securitySectorRange[23][2];	// for Xbox
 		UINT uiXboxSwapOfs;
+		UINT64 ui64FileSize;				// total size of all files
 	} DVD;
 	struct _BD {
 		INT nLBAForParamSfo[MAX_PARAMSFO_NUM];

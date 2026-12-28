@@ -214,6 +214,12 @@ BOOL ReadDVD(
 		if (!ReadDVDForFileSystem(pExecType, pExtArg, pDevice, pDisc, &cdb, lpBuf)) {
 			throw FALSE;
 		}
+#ifndef _WIN32
+		// The disc can't be mounted while its device is opened exclusively, so use the sizes of the directory records
+		if (*pExecType == dvd && pDisc->DVD.ui64FileSize > 8547991552) {
+			OutputLog(standardOut | fileDisc, "Detected disguised file size: %llu\n", pDisc->DVD.ui64FileSize);
+		}
+#endif
 		if (pDisc->DVD.protect != noProtect) {
 			if (ExecReadingKey(pDevice, pDisc->DVD.protect, pszFullPath)) {
 				OutputDiscLog("Outputted to _xxxKey.txt\n\n");
