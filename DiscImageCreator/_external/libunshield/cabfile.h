@@ -71,6 +71,7 @@ typedef struct
 {
   uint32_t name_offset;
   uint32_t directory_index;
+  const char* name; /* set by unshield_file_name() */
   uint16_t flags;
   uint64_t expanded_size;
   uint64_t compressed_size;

@@ -31,6 +31,7 @@ struct _Header
   int       index;
   uint8_t*  data;
   size_t    size;
+  size_t    string_end; /* just after the last NUL byte in data */
   int       major_version;
 
   /* shortcuts */
@@ -85,6 +86,7 @@ bool unshield_read_common_header(uint8_t** buffer, CommonHeader* common);
 const char* unshield_get_utf8_string(Header* header, const void* buffer);
 const char* unshield_header_get_string(Header* header, uint32_t offset);
 uint8_t* unshield_header_get_buffer(Header* header, uint32_t offset);
+uint8_t* unshield_header_get_buffer_checked(Header* header, uint64_t offset, size_t need);
 char *unshield_get_last_path_separator(char *path);
 
 static inline void* unshield_fopen(Unshield* unshield, const char *filename, const char *modes)
