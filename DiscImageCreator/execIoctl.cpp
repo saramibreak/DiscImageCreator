@@ -16,6 +16,7 @@
 #include "struct.h"
 #include "check.h"
 #include "execIoctl.h"
+#include "execScsiCmd.h"
 #include "get.h"
 #include "output.h"
 #include "outputIoctlLog.h"
@@ -561,23 +562,33 @@ BOOL DVDGetRegion(
 	BOOL bRet = DeviceIoControl(pDevice->hDevice,
 		IOCTL_DVD_GET_REGION, &dvdRegion, sizeof(DVD_REGION),
 		&dvdRegion, sizeof(DVD_REGION), &dwReturned, NULL);
-#elif defined(__linux__)
-	dvd_authinfo auth_info;
-
-	memset(&auth_info, 0, sizeof(auth_info));
-	auth_info.type = DVD_LU_SEND_RPC_STATE;
-
-	int bRet = ioctl(pDevice->hDevice, DVD_AUTH, &auth_info);
-	dvdRegion.SystemRegion = auth_info.lrpcs.region_mask;
-	dvdRegion.ResetCount = auth_info.lrpcs.type;
-#elif defined(__APPLE__) && defined(__MACH__)
-	int bRet = 0;
+	if (!bRet) {
+		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+	}
+#else
+	// The key follows a header of 4 bytes
+	BYTE buf[4 + sizeof(DVD_RPC_KEY)] = {};
+	BOOL bRet = ReportKey(NULL, pDevice, 0, DvdGetRpcKey, buf, sizeof(buf));
+	CONST DVD_RPC_KEY* pRpcKey = (CONST DVD_RPC_KEY*)&buf[4];
+	if (bRet && buf[1] < 2 + sizeof(DVD_RPC_KEY)) {
+		OutputLog(standardError | fileDrive, "The drive returned no data for the region\n");
+		bRet = FALSE;
+	}
+	else if (bRet && pRpcKey->RpcScheme != 1) {
+		// The region is only valid if RpcScheme is 1
+		OutputLog(standardError | fileDrive, "This drive doesn't enforce the region (RpcScheme: %u)\n", pRpcKey->RpcScheme);
+		bRet = FALSE;
+	}
+	if (bRet) {
+		// The drive returns 0 for its own region and 1 for the others. TypeCode is 0 if no region is set
+		if (pRpcKey->TypeCode != 0) {
+			dvdRegion.SystemRegion = (UCHAR)~pRpcKey->RegionMask;
+		}
+		dvdRegion.ResetCount = pRpcKey->UserResetsAvailable;
+	}
 #endif
 	if (bRet) {
 		OutputDVDGetRegion(&dvdRegion);
-	}
-	else {
-		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 	}
 	return bRet;
 }
