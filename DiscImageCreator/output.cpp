@@ -2115,6 +2115,7 @@ BOOL ProcessCreatingBin(
 	if (NULL == (fpImg = CreateOrOpenFile(
 		pszPath, NULL, NULL, NULL, NULL, _T(".img"), _T("rb"), 0, 0))) {
 		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+		return FALSE;
 	}
 	for (BYTE i = pDisc->SCSI.toc.FirstTrack; i <= pDisc->SCSI.toc.LastTrack; i++) {
 		OutputString(
