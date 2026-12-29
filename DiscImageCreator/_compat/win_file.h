@@ -75,18 +75,23 @@ void SetLastError(int errcode);
 int GetLastError(void);
 
 #define FILE_BEGIN SEEK_SET
-#if defined(__linux__)
 int CloseHandle(int fd);
 
+#if defined(__linux__)
 int DeviceIoControl(int fd, unsigned long ioCtlCode, void* inbuf
 	, unsigned long a, void* b, unsigned long c, unsigned long* d, void* e);
+#else
+#define off64_t off_t
+#define lseek64 lseek
+#endif
 
 int ReadFile(int fd, void* inbuf, unsigned long size, unsigned long* d, void* e);
 
 off_t SetFilePointer(int fd, off_t pos, void* a, int origin);
 
 off64_t SetFilePointerEx(int fd, LARGE_INTEGER pos, void* a, int origin);
-#elif defined(__APPLE__) && defined(__MACH__)
+
+#if defined(__APPLE__) && defined(__MACH__)
 #define MAX_AUTHORING_DEVICE_NUM	16
 
 typedef struct _AUTHORING_DEVICE {
@@ -109,13 +114,6 @@ int CloseHandle(SCSITaskInterface** task);
 
 int DeviceIoControl(SCSITaskInterface** task, unsigned long aa, void* inbuf
 	, unsigned long a, void* b, unsigned long c, unsigned long* d, void* e);
-
-int ReadFile(SCSITaskInterface** task, void* inbuf, unsigned long size, unsigned long* d, void* e);
-
-off_t SetFilePointer(SCSITaskInterface** task, off_t pos, void* a, int origin);
-#define off64_t off_t
-#define lseek64 lseek
-off64_t SetFilePointerEx(SCSITaskInterface** task, LARGE_INTEGER pos, void* a, int origin);
 #endif
 
 unsigned int Sleep(unsigned long seconds);

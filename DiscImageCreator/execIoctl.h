@@ -15,6 +15,12 @@
  */
 #pragma once
 
+#if defined(__APPLE__) && defined(__MACH__)
+BOOL GetDiskHandle(
+	PDEVICE pDevice
+);
+
+#endif
 BOOL ReadDisk(
 	PEXEC_TYPE pExecType,
 	PEXT_ARG pExtArg,

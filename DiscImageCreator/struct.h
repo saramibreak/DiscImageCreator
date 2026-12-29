@@ -244,6 +244,7 @@ typedef struct _DEVICE {
 	int hDevice;
 #elif defined(__APPLE__) && defined(__MACH__)
 	SCSITaskInterface** hDevice;
+	int hDisk; // for the fd and disk command
 #endif
 	SCSI_ADDRESS address;
 	UINT_PTR AlignmentMask;

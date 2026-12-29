@@ -158,7 +158,12 @@ static int execForDumping(PEXEC_TYPE pExecType, PEXT_ARG pExtArg, _TCHAR* pszFul
 			}
 		}
 #endif
+#if defined(__APPLE__) && defined(__MACH__)
+		// There is no SCSI access for fd and disk
+		if (*pExecType != authps3 && *pExecType != fd && *pExecType != disk) {
+#else
 		if (*pExecType != authps3) {
+#endif
 			if (!TestUnitReady(pExtArg, pDevice)) {
 				throw FALSE;
 			}
@@ -586,6 +591,14 @@ static int exec(_TCHAR* argv[], PEXEC_TYPE pExecType, PEXT_ARG pExtArg, _TCHAR* 
 #else
 		strncpy(device.drivepath, argv[2], sizeof(device.drivepath) - 1);
 #endif
+#if defined(__APPLE__) && defined(__MACH__)
+		if (*pExecType == fd || *pExecType == disk) {
+			if (!GetDiskHandle(&device)) {
+				return FALSE;
+			}
+		}
+		else
+#endif
 		if (!GetHandle(&device)) {
 			return FALSE;
 		}
@@ -646,6 +659,12 @@ static int exec(_TCHAR* argv[], PEXEC_TYPE pExecType, PEXT_ARG pExtArg, _TCHAR* 
 			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 			return FALSE;
 		}
+#if defined(__APPLE__) && defined(__MACH__)
+		if (device.hDisk && !CloseHandle(device.hDisk)) {
+			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+			return FALSE;
+		}
+#endif
 	}
 	return bRet;
 }

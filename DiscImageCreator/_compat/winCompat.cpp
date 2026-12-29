@@ -719,7 +719,6 @@ int GetLastError(void)
 	return errno;
 }
 
-#if defined(__linux__)
 int CloseHandle(int fd)
 {
 	int ret = close(fd);
@@ -727,6 +726,7 @@ int CloseHandle(int fd)
 	return ret;
 }
 
+#if defined(__linux__)
 int DeviceIoControl(int fd, unsigned long ioCtlCode, void* inbuf, unsigned long a, void* b, unsigned long c, unsigned long* d, void* e)
 {
 	UNREFERENCED_PARAMETER(a);
@@ -749,6 +749,7 @@ int DeviceIoControl(int fd, unsigned long ioCtlCode, void* inbuf, unsigned long 
 	ret = ret != -1 ? TRUE : FALSE;
 	return ret;
 }
+#endif
 
 int ReadFile(int fd, void* inbuf, unsigned long size, unsigned long* d, void* e)
 {
@@ -781,7 +782,8 @@ off64_t SetFilePointerEx(int fd, LARGE_INTEGER pos, void* a, int origin)
 	off64_t ofs = pos.QuadPart;
 	return lseek64(fd, ofs, origin) != -1 ? TRUE : FALSE;
 }
-#elif defined(__APPLE__) && defined(__MACH__)
+
+#if defined(__APPLE__) && defined(__MACH__)
 // https://developer.apple.com/library/archive/documentation/DeviceDrivers/Conceptual/WorkingWithSAM/WWS_SAMDevInt/WWS_SAM_DevInt.html#//apple_ref/doc/uid/TP30000387-SW1
 IOCFPlugInInterface** plugInInterface;
 MMCDeviceInterface** mmcInterface;
@@ -1021,30 +1023,6 @@ int DeviceIoControl(SCSITaskInterface** task, unsigned long aa, void* inbuf, uns
 	memcpy(&(p->SenseData), &(p->tmpSenseData), 18);
 	ret = ret != -1 ? TRUE : FALSE;
 	return ret;
-}
-
-int ReadFile(SCSITaskInterface** task, void* inbuf, unsigned long size, unsigned long* d, void* e)
-{
-	// TODO
-	UNREFERENCED_PARAMETER(e);
-	int ret = 1;
-	ret = ret != -1 ? TRUE : FALSE;
-	return ret;
-}
-
-off_t SetFilePointer(SCSITaskInterface** task, off_t pos, void* a, int origin)
-{
-	// TODO
-	UNREFERENCED_PARAMETER(a);
-	return 1;
-}
-
-off64_t SetFilePointerEx(SCSITaskInterface** task, LARGE_INTEGER pos, void* a, int origin)
-{
-	// TODO
-	UNREFERENCED_PARAMETER(a);
-	off64_t ofs = pos.QuadPart;
-	return 1;
 }
 #endif
 
