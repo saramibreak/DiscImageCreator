@@ -22,6 +22,7 @@
 #include "outputFileSystem.h"
 
 #if defined(__linux__)
+#include <sys/sysmacros.h>
 // Well-known PC floppy formats. Windows fills the C/H/S fields of DISK_GEOMETRY
 // from the driver; Linux only exposes the total size and sector size (via
 // BLKGETSIZE64 / BLKSSZGET), so map the common sizes back to a realistic C/H/S
@@ -68,6 +69,28 @@ static void SetDiskGeometryForLinux(
 	pGeom->Cylinders.QuadPart =
 		uiSectorSize ? (LONGLONG)(u64DiskSize / uiSectorSize) : 0;
 }
+
+// Windows reports floppy/disk geometry through IOCTL_DISK_GET_DRIVE_GEOMETRY(_EX),
+// which has no direct Linux equivalent. Use the generic block-device ioctls
+// instead: BLKGETSIZE64 returns the medium size in bytes and BLKSSZGET the
+// logical sector size. Those two values are all the dump needs.
+static BOOL GetDiskSizeForLinux(
+	PDEVICE pDevice,
+	PDISC pDisc,
+	PDWORD64 pDiskSize
+) {
+	if (ioctl(pDevice->hDevice, BLKGETSIZE64, pDiskSize) == -1) {
+		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+		return FALSE;
+	}
+	INT nSectorSize = 0;
+	if (ioctl(pDevice->hDevice, BLKSSZGET, &nSectorSize) == -1 || nSectorSize <= 0) {
+		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+		return FALSE;
+	}
+	pDisc->uiBytesPerSector = (UINT)nSectorSize;
+	return TRUE;
+}
 #endif
 
 // ref: http://www.ioctls.net/
@@ -101,28 +124,15 @@ static BOOL DiskGetMediaTypes(
 	}
 	return bRet;
 #elif defined(__linux__)
-	// Windows reports floppy/disk geometry through IOCTL_DISK_GET_DRIVE_GEOMETRY,
-	// which has no direct Linux equivalent. Use the generic block-device ioctls
-	// instead: BLKGETSIZE64 returns the medium size in bytes and BLKSSZGET the
-	// logical sector size. Those two values are all the dump needs.
-	DWORD64 u64DiskSize = 0;
-	if (ioctl(pDevice->hDevice, BLKGETSIZE64, &u64DiskSize) == -1) {
-		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
-		return FALSE;
-	}
-	INT nSectorSize = 0;
-	if (ioctl(pDevice->hDevice, BLKSSZGET, &nSectorSize) == -1 || nSectorSize <= 0) {
-		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+	if (!GetDiskSizeForLinux(pDevice, pDisc, pDiskSize)) {
 		return FALSE;
 	}
 	DISK_GEOMETRY geom = {};
-	SetDiskGeometryForLinux(u64DiskSize, (UINT)nSectorSize, &geom);
+	SetDiskGeometryForLinux(*pDiskSize, pDisc->uiBytesPerSector, &geom);
 	OutputDiscLog(
 		OUTPUT_DHYPHEN_PLUS_STR("DISK_GEOMETRY")
 		"CurrentMediaType\n");
 	OutputDiskGeometry(&geom, 1);
-	*pDiskSize = u64DiskSize;
-	pDisc->uiBytesPerSector = (UINT)nSectorSize;
 	return TRUE;
 #else
 	// Floppy/disk dumping via disk-geometry ioctls is not supported on this
@@ -166,6 +176,27 @@ static BOOL StorageGetMediaTypesEx(
 	}
 	FreeAndNull(pGeom);
 	return bRet;
+#elif defined(__linux__)
+	// SG_IO always reads from the start of the disk, even if a partition or a logical volume is opened
+	struct stat st = {};
+	_TCHAR szDevice[_MAX_PATH] = {};
+	if (fstat(pDevice->hDevice, &st) == -1) {
+		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+		return FALSE;
+	}
+	(void)_sntprintf(szDevice, SIZE_OF_ARRAY(szDevice), _T("/sys/dev/block/%u:%u/device"), major(st.st_rdev), minor(st.st_rdev));
+	if (!PathFileExists(szDevice)) {
+		OutputErrorString("%s isn't a whole disk. Please specify the whole disk\n", pDevice->drivepath);
+		SetLastError(EINVAL);
+		return FALSE;
+	}
+	if (!GetDiskSizeForLinux(pDevice, pDisc, pDiskSize)) {
+		return FALSE;
+	}
+	OutputDiscLog(
+		OUTPUT_DHYPHEN_PLUS_STR("DISK_GEOMETRY_EX")
+		"\t            DiskSize: %llu (Bytes)\n", *pDiskSize);
+	return TRUE;
 #else
 	UNREFERENCED_PARAMETER(pDevice);
 	UNREFERENCED_PARAMETER(pDisc);
@@ -516,7 +547,15 @@ BOOL ReadDisk(
 	else if (*pExecType == disk) {
 		bRet = StorageGetMediaTypesEx(pDevice, pDisc, &dwDiskSize);
 	}
-	if (bRet) {
+	if (bRet && dwDiskSize == 0) {
+		OutputErrorString("The size of this disk is 0\n");
+		bRet = FALSE;
+	}
+	else if (bRet && dwDiskSize / pDisc->uiBytesPerSector > UINT_MAX) {
+		OutputErrorString("This disk has too many sectors (2^32 or more)\n");
+		bRet = FALSE;
+	}
+	else if (bRet) {
 		UINT uiBlkSize = (UINT)(dwDiskSize / pDisc->uiBytesPerSector);
 		OutputString(
 			"DiskSize: %llu bytes, BytesPerSector: %u, BlockSize: %u\n"
@@ -539,6 +578,10 @@ BOOL ReadDisk(
 			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 			return FALSE;
 		}
+#ifdef __linux__
+		// The first sector of a whole disk is usually a partition table, not a file system
+		if (*pExecType == fd)
+#endif
 		ReadFileSystem(pDevice, pDisc, lpBuf);
 		FlushLog();
 
