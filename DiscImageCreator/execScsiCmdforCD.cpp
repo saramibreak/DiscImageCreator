@@ -351,6 +351,41 @@ static BOOL ProcessReadCD(
 	return bRet;
 }
 
+// Call this before a sector is written. Rereading writes the repaired sector to the same position again
+static VOID SetPosOfC2Error(
+	PDISC pDisc,
+	INT nLBA,
+	FILE* fpImg,
+	FILE* fpC2
+) {
+	if (pDisc->MAIN.nC2ErrorCnt == 0 || pDisc->MAIN.lpAllLBAOfC2Error[pDisc->MAIN.nC2ErrorCnt - 1] != nLBA) {
+		return;
+	}
+	// The image and the .c2 are written separately, but one entry is used for both
+	if (pDisc->MAIN.nC2ErrorPosCnt == 0 || pDisc->MAIN.lpC2ErrorPos[pDisc->MAIN.nC2ErrorPosCnt - 1].nLBA != nLBA) {
+		CONST C2_ERROR_POS pos = { nLBA, 0, -1 };
+		pDisc->MAIN.lpC2ErrorPos[pDisc->MAIN.nC2ErrorPosCnt++] = pos;
+	}
+	if (fpImg) {
+		pDisc->MAIN.lpC2ErrorPos[pDisc->MAIN.nC2ErrorPosCnt - 1].lMain = ftell(fpImg);
+	}
+	if (fpC2) {
+		pDisc->MAIN.lpC2ErrorPos[pDisc->MAIN.nC2ErrorPosCnt - 1].lC2 = ftell(fpC2);
+	}
+}
+
+static CONST C2_ERROR_POS* GetPosOfC2Error(
+	PDISC pDisc,
+	INT nLBA
+) {
+	for (INT i = pDisc->MAIN.nC2ErrorPosCnt - 1; 0 <= i; i--) {
+		if (pDisc->MAIN.lpC2ErrorPos[i].nLBA == nLBA) {
+			return &pDisc->MAIN.lpC2ErrorPos[i];
+		}
+	}
+	return NULL;
+}
+
 static BOOL ReadCDForRereadingSectorNew(
 	PEXEC_TYPE pExecType,
 	PEXT_ARG pExtArg,
@@ -360,8 +395,7 @@ static BOOL ReadCDForRereadingSectorNew(
 	CDFLAG::_READ_CD::_EXPECTED_SECTOR_TYPE type,
 	LPBYTE lpCmd,
 	FILE* fpImg,
-	FILE* fpC2,
-	INT nStart
+	FILE* fpC2
 ) {
 	LPBYTE lpBuf = NULL;
 	BYTE byTransferLength = 3;
@@ -461,14 +495,17 @@ static BOOL ReadCDForRereadingSectorNew(
 				}
 			}
 
-			LONG lSeekMain = CD_RAW_SECTOR_SIZE * (LONG)nLBA - nStart - pDisc->MAIN.nCombinedOffset;
-			fseek(fpImg, lSeekMain, SEEK_SET);
-			// Write track to scrambled again
-			WriteMainChannel(pExecType, pExtArg, pDisc, fixedMain, nLBA, fpImg);
+			CONST C2_ERROR_POS* pPos = GetPosOfC2Error(pDisc, nLBA);
+			if (pPos) {
+				(void)fseek(fpImg, pPos->lMain, SEEK_SET);
+				// Write track to scrambled again
+				WriteMainChannel(pExecType, pExtArg, pDisc, fixedMain, nLBA, fpImg);
 
-			LONG lSeekC2 = CD_RAW_READ_C2_294_SIZE * (LONG)nLBA - nStart;
-			fseek(fpC2, lSeekC2, SEEK_SET);
-			fwrite(fixedC2, sizeof(BYTE), CD_RAW_READ_C2_294_SIZE, fpC2);
+				if (pPos->lC2 != -1) {
+					(void)fseek(fpC2, pPos->lC2, SEEK_SET);
+					(void)fwrite(fixedC2, sizeof(BYTE), CD_RAW_READ_C2_294_SIZE, fpC2);
+				}
+			}
 		}
 	}
 	catch (BOOL bErr) {
@@ -487,8 +524,7 @@ static BOOL ReadCDForRereadingSectorType1(
 	CDFLAG::_READ_CD::_EXPECTED_SECTOR_TYPE type,
 	LPBYTE lpCmd,
 	FILE* fpImg,
-	FILE* fpC2,
-	INT nStart
+	FILE* fpC2
 ) {
 	LPBYTE lpBuf = NULL;
 	BYTE byTransferLength = 3;
@@ -574,18 +610,23 @@ static BOOL ReadCDForRereadingSectorType1(
 					}
 				}
 				if (bRet == RETURNED_NO_C2_ERROR_1ST) {
-					LONG lSeekMain = CD_RAW_SECTOR_SIZE * (LONG)nLBA - nStart - pDisc->MAIN.nCombinedOffset;
-					fseek(fpImg, lSeekMain, SEEK_SET);
-					// Write track to scrambled again
-					WriteMainChannel(pExecType, pExtArg, pDisc, pDiscPerSector->data.current, nLBA, fpImg);
+					OutputC2ErrorLog("good.");
+					CONST C2_ERROR_POS* pPos = GetPosOfC2Error(pDisc, nLBA);
+					if (pPos) {
+						(void)fseek(fpImg, pPos->lMain, SEEK_SET);
+						// Write track to scrambled again
+						WriteMainChannel(pExecType, pExtArg, pDisc, pDiscPerSector->data.current, nLBA, fpImg);
+						OutputC2ErrorLog(" Rewrote .scm[%ld-%ld(%lx-%lx)]"
+							, pPos->lMain, pPos->lMain + 2351, (ULONG)pPos->lMain, (ULONG)pPos->lMain + 2351);
 
-					LONG lSeekC2 = CD_RAW_READ_C2_294_SIZE * (LONG)nLBA - nStart;
-					fseek(fpC2, lSeekC2, SEEK_SET);
-					WriteC2(pExtArg, pDevice, pDiscPerSector, fpC2);
-
-					OutputC2ErrorLog("good. Rewrote .scm[%ld-%ld(%lx-%lx)] .c2[%ld-%ld(%lx-%lx)]\n"
-						, lSeekMain, lSeekMain + 2351, (ULONG)lSeekMain, (ULONG)lSeekMain + 2351
-						, lSeekC2, lSeekC2 + 293, (ULONG)lSeekC2, (ULONG)lSeekC2 + 293);
+						if (pPos->lC2 != -1) {
+							(void)fseek(fpC2, pPos->lC2, SEEK_SET);
+							WriteC2(pExtArg, pDevice, pDiscPerSector, fpC2);
+							OutputC2ErrorLog(" .c2[%ld-%ld(%lx-%lx)]"
+								, pPos->lC2, pPos->lC2 + 293, (ULONG)pPos->lC2, (ULONG)pPos->lC2 + 293);
+						}
+					}
+					OutputC2ErrorLog("\n");
 					if (pDisc->MAIN.nC2ErrorCnt == 1) {
 						nC2ErrorCntRemain = 0;
 						break;
@@ -1396,9 +1437,11 @@ BOOL ReadCDAll(
 							FixMainHeader(pExtArg, pDisc, pDiscPerSector, nLBA, nMainDataType);
 							UpdateTmpSubch(pDiscPerSector);
 						}
+						SetPosOfC2Error(pDisc, nLBA, NULL, fpC2);
 						WriteC2(pExtArg, pDevice, pDiscPerSector, fpC2);
 					}
 					// Write track to scrambled
+					SetPosOfC2Error(pDisc, nLBA, fpScm, NULL);
 					WriteMainChannel(pExecType, pExtArg, pDisc, pDiscPerSector->data.current, nLBA, fpScm);
 #ifdef _DEBUG
 					if (nLBA == pDisc->MAIN.nFix1stLBAof2ndSession || n2ndSessionLBA == nLBA) {
@@ -1458,13 +1501,13 @@ BOOL ReadCDAll(
 			if (bC2Error && pDisc->MAIN.nC2ErrorCnt > 0) {
 				if (pExtArg->byC2New) {
 					if (!ReadCDForRereadingSectorNew(pExecType, pExtArg, pDevice
-						, pDisc, pDiscPerSector, CDFLAG::_READ_CD::CDDA, lpCmd, fpScm, fpC2, 0)) {
+						, pDisc, pDiscPerSector, CDFLAG::_READ_CD::CDDA, lpCmd, fpScm, fpC2)) {
 						throw FALSE;
 					}
 				}
 				else if (pExtArg->nC2RereadingType == 0) {
 					if (!ReadCDForRereadingSectorType1(pExecType, pExtArg, pDevice
-						, pDisc, pDiscPerSector, CDFLAG::_READ_CD::CDDA, lpCmd, fpScm, fpC2, 0)) {
+						, pDisc, pDiscPerSector, CDFLAG::_READ_CD::CDDA, lpCmd, fpScm, fpC2)) {
 						throw FALSE;
 					}
 				}
@@ -1724,7 +1767,9 @@ BOOL ReadCDForSwap(
 					}
 				}
 				// Write track to scrambled
+				SetPosOfC2Error(pDisc, nLBA, fpScm, NULL);
 				WriteMainChannel(pExecType, pExtArg, pDisc, pDiscPerSector->data.current, nLBA, fpScm);
+				SetPosOfC2Error(pDisc, nLBA, NULL, fpC2);
 				WriteC2(pExtArg, pDevice, pDiscPerSector, fpC2);
 			}
 			OutputString("\rCreating .scm from %d to %d (LBA) %6d"
@@ -1742,13 +1787,13 @@ BOOL ReadCDForSwap(
 			if (bC2Error && pDisc->MAIN.nC2ErrorCnt > 0) {
 				if (pExtArg->byC2New) {
 					if (!ReadCDForRereadingSectorNew(pExecType, pExtArg, pDevice
-						, pDisc, pDiscPerSector, CDFLAG::_READ_CD::CDDA, lpCmd, fpScm, fpC2, 0)) {
+						, pDisc, pDiscPerSector, CDFLAG::_READ_CD::CDDA, lpCmd, fpScm, fpC2)) {
 						throw FALSE;
 					}
 				}
 				else if (pExtArg->nC2RereadingType == 0) {
 					if (!ReadCDForRereadingSectorType1(pExecType, pExtArg
-						, pDevice, pDisc, pDiscPerSector, type, lpCmd, fpScm, fpC2, 0)) {
+						, pDevice, pDisc, pDiscPerSector, type, lpCmd, fpScm, fpC2)) {
 						throw FALSE;
 					}
 				}
@@ -2341,9 +2386,11 @@ BOOL ReadCDPartial(
 							UpdateTmpSubch(pDiscPerSector);
 						}
 					}
+					SetPosOfC2Error(pDisc, nLBA, NULL, fpC2);
 					WriteC2(pExtArg, pDevice, pDiscPerSector, fpC2);
 				}
 				// Write track to scrambled
+				SetPosOfC2Error(pDisc, nLBA, fpBin, NULL);
 				WriteMainChannel(pExecType, pExtArg, pDisc, pDiscPerSector->data.current, nLBA, fpBin);
 #if 0
 				OutputMainChannel(standardOut, pDiscPerSector->data.current, NULL, nLBA, 2352);
@@ -2389,13 +2436,13 @@ BOOL ReadCDPartial(
 			if (bC2Error && pDisc->MAIN.nC2ErrorCnt > 0) {
 				if (pExtArg->byC2New) {
 					if (!ReadCDForRereadingSectorNew(pExecType, pExtArg, pDevice
-						, pDisc, pDiscPerSector, CDFLAG::_READ_CD::CDDA, lpCmd, fpBin, fpC2, nStart)) {
+						, pDisc, pDiscPerSector, CDFLAG::_READ_CD::CDDA, lpCmd, fpBin, fpC2)) {
 						throw FALSE;
 					}
 				}
 				else if (pExtArg->nC2RereadingType == 0) {
 					if (!ReadCDForRereadingSectorType1(pExecType, pExtArg, pDevice
-						, pDisc, pDiscPerSector, type, lpCmd, fpBin, fpC2, nStart)) {
+						, pDisc, pDiscPerSector, type, lpCmd, fpBin, fpC2)) {
 						throw FALSE;
 					}
 				}
@@ -2721,9 +2768,11 @@ BOOL ReadCDForTages(
 					if (!(*pExecType == audio || *pExecType == data)) {
 						UpdateTmpSubch(pDiscPerSector);
 					}
+					SetPosOfC2Error(pDisc, nLBA, NULL, fpC2);
 					WriteC2(pExtArg, pDevice, pDiscPerSector, fpC2);
 				}
 				// Write track to scrambled
+				SetPosOfC2Error(pDisc, nLBA, fpBinForward, NULL);
 				WriteMainChannel(pExecType, pExtArg, pDisc, pDiscPerSector->data.current, nLBA, fpBinForward);
 #if 0
 				OutputMainChannel(standardOut, pDiscPerSector->data.current, NULL, nLBA, 2352);
@@ -2742,13 +2791,13 @@ BOOL ReadCDForTages(
 			if (bC2Error && pDisc->MAIN.nC2ErrorCnt > 0) {
 				if (pExtArg->byC2New) {
 					if (!ReadCDForRereadingSectorNew(pExecType, pExtArg, pDevice
-						, pDisc, pDiscPerSector, CDFLAG::_READ_CD::CDDA, lpCmd, fpBinForward, fpC2, nStart)) {
+						, pDisc, pDiscPerSector, CDFLAG::_READ_CD::CDDA, lpCmd, fpBinForward, fpC2)) {
 						throw FALSE;
 					}
 				}
 				else if (pExtArg->nC2RereadingType == 0) {
 					if (!ReadCDForRereadingSectorType1(pExecType, pExtArg, pDevice
-						, pDisc, pDiscPerSector, type, lpCmd, fpBinForward, fpC2, nStart)) {
+						, pDisc, pDiscPerSector, type, lpCmd, fpBinForward, fpC2)) {
 						throw FALSE;
 					}
 				}
@@ -2860,6 +2909,7 @@ BOOL ReadCDForTages(
 						if (!(*pExecType == audio || *pExecType == data)) {
 							UpdateTmpSubch(pDiscPerSector);
 						}
+						SetPosOfC2Error(pDisc, nLBA, NULL, fpC2);
 						WriteC2(pExtArg, pDevice, pDiscPerSector, fpC2);
 					}
 					// Write track to scrambled
@@ -2871,6 +2921,7 @@ BOOL ReadCDForTages(
 						}
 #endif
 					}
+					SetPosOfC2Error(pDisc, nLBA, fpBinBack, NULL);
 					WriteMainChannel(pExecType, pExtArg, pDisc, pDiscPerSector->data.current, nLBA, fpBinBack);
 				}
 				OutputString("\rCreating %s from %d to %d (LBA) %6d", szExt
@@ -2902,13 +2953,13 @@ BOOL ReadCDForTages(
 			if (bC2Error && pDisc->MAIN.nC2ErrorCnt > 0) {
 				if (pExtArg->byC2New) {
 					if (!ReadCDForRereadingSectorNew(pExecType, pExtArg, pDevice
-						, pDisc, pDiscPerSector, CDFLAG::_READ_CD::CDDA, lpCmd, fpBinForward, fpC2, nStart)) {
+						, pDisc, pDiscPerSector, CDFLAG::_READ_CD::CDDA, lpCmd, fpBinForward, fpC2)) {
 						throw FALSE;
 					}
 				}
 				else if (pExtArg->nC2RereadingType == 0) {
 					if (!ReadCDForRereadingSectorType1(pExecType, pExtArg, pDevice
-						, pDisc, pDiscPerSector, type, lpCmd, fpBinForward, fpC2, nStart)) {
+						, pDisc, pDiscPerSector, type, lpCmd, fpBinForward, fpC2)) {
 						throw FALSE;
 					}
 				}
