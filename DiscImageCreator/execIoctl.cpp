@@ -174,6 +174,131 @@ static BOOL StorageGetMediaTypesEx(
 #endif
 }
 
+// In a damaged file system, many directories can use the same cluster, and a directory can contain itself
+static BOOL IsUnreadCluster(
+	PREAD_CLUSTERS pRead,
+	UINT uiCluster
+) {
+	for (size_t i = 0; i < pRead->uiCnt; i++) {
+		if (pRead->pCluster[i] == uiCluster) {
+			return FALSE;
+		}
+	}
+	if (pRead->uiCnt == pRead->uiMax) {
+		CONST size_t uiMax = pRead->uiMax + 1024;
+		LPUINT pNew = (LPUINT)realloc(pRead->pCluster, uiMax * sizeof(UINT));
+		if (!pNew) {
+			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+			return FALSE;
+		}
+		pRead->pCluster = pNew;
+		pRead->uiMax = uiMax;
+	}
+	pRead->pCluster[pRead->uiCnt++] = uiCluster;
+	return TRUE;
+}
+
+static BOOL ReadFileSystemSector(
+	PDEVICE pDevice,
+	UINT64 ui64Sector,
+	LPBYTE lpBuf,
+	UINT uiBytesPerSector,
+	UINT uiReadSize
+) {
+	LARGE_INTEGER seekPos;
+	seekPos.QuadPart = (LONGLONG)(ui64Sector * uiBytesPerSector);
+	DWORD dwBytesRead = 0;
+	if (!SetFilePointerEx(pDevice->hDevice, seekPos, NULL, FILE_BEGIN) ||
+		!ReadFile(pDevice->hDevice, lpBuf, uiReadSize, &dwBytesRead, 0)) {
+		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+		return FALSE;
+	}
+	if (uiReadSize != dwBytesRead) {
+		OutputErrorString(
+			"Read size is different. NumberOfBytesToRead: %u, NumberOfBytesRead: %lu\n"
+			, uiReadSize, dwBytesRead);
+		return FALSE;
+	}
+	return TRUE;
+}
+
+// Return 0 if the file allocation table can't be read
+static UINT GetNextCluster(
+	PDEVICE pDevice,
+	UINT uiBytesPerSector,
+	UINT uiFatStartSector,
+	UINT uiFatBits,
+	UINT uiCluster
+) {
+	CONST UINT64 ui64Pos = (UINT64)uiCluster * uiFatBits / 8;
+	CONST UINT uiOfs = (UINT)(ui64Pos % uiBytesPerSector);
+	// An entry of FAT12 can be in two sectors
+	CONST UINT uiReadSize = uiOfs + 1 == uiBytesPerSector ? uiBytesPerSector * 2 : uiBytesPerSector;
+	LPBYTE lpBuf = (LPBYTE)calloc(uiReadSize, sizeof(BYTE));
+	if (!lpBuf) {
+		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+		return 0;
+	}
+	UINT uiNext = 0;
+	if (ReadFileSystemSector(pDevice, uiFatStartSector + ui64Pos / uiBytesPerSector, lpBuf, uiBytesPerSector, uiReadSize)) {
+		uiNext = MAKEWORD(lpBuf[uiOfs], lpBuf[uiOfs + 1]);
+		if (uiFatBits == 12) {
+			uiNext = (uiCluster & 1) ? uiNext >> 4 : uiNext & 0xfff;
+		}
+		else if (uiFatBits == 32) {
+			uiNext = MAKEUINT(uiNext, MAKEWORD(lpBuf[uiOfs + 2], lpBuf[uiOfs + 3]));
+		}
+	}
+	FreeAndNull(lpBuf);
+	return uiNext;
+}
+
+// Return NULL if nothing can be read. The root directory of FAT12 and FAT16 isn't in a cluster (uiCluster = 0)
+static LPBYTE ReadFATDirectory(
+	PDEVICE pDevice,
+	UINT uiBytesPerSector,
+	PFAT pFat,
+	UINT uiCluster,
+	LPUINT pSize
+) {
+	LPBYTE lpBuf = NULL;
+	BOOL bEnd = FALSE;
+	UINT64 ui64Sector = pFat->RootDirStartSector;
+	UINT uiSectorNum = uiCluster == 0 ? pFat->DataStartSector - pFat->RootDirStartSector : 0;
+	*pSize = 0;
+
+	while (!bEnd && *pSize < FAT_MAX_DIRECTORY_SIZE) {
+		if (uiSectorNum == 0) {
+			// 0 and 1 aren't valid, too
+			if (pFat->CountofClusters <= uiCluster - 2 ||
+				!IsUnreadCluster(&pFat->readClusters, uiCluster)) {
+				break;
+			}
+			ui64Sector = pFat->DataStartSector + (UINT64)(uiCluster - 2) * pFat->SecPerClus;
+			uiSectorNum = pFat->SecPerClus;
+		}
+		LPBYTE pNew = (LPBYTE)realloc(lpBuf, *pSize + uiBytesPerSector);
+		if (!pNew) {
+			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+			break;
+		}
+		lpBuf = pNew;
+		if (!ReadFileSystemSector(pDevice, ui64Sector, lpBuf + *pSize, uiBytesPerSector, uiBytesPerSector)) {
+			break;
+		}
+		// The first unused entry is the end of the directory
+		for (UINT i = 0; i < uiBytesPerSector && !bEnd; i += 32) {
+			bEnd = lpBuf[*pSize + i] == 0;
+		}
+		*pSize += uiBytesPerSector;
+		ui64Sector++;
+		if (--uiSectorNum == 0 && uiCluster != 0 && !bEnd) {
+			uiCluster = GetNextCluster(pDevice, uiBytesPerSector, pFat->FatStartSector, pFat->uiFatBits, uiCluster) & 0x0fffffff;
+		}
+	}
+	return lpBuf;
+}
+
 static BOOL Read10(
 	PEXT_ARG pExtArg, 
 	PDEVICE pDevice,
@@ -230,98 +355,55 @@ static BOOL Read10(
 }
 
 static BOOL ReadFATDirectoryRecord(
-#if defined(_WIN32)
-	HANDLE handle,
-#elif defined(__linux__)
-	int handle,
-#elif defined(__APPLE__) && defined(__MACH__)
-	SCSITaskInterface** handle,
-#endif
-	LARGE_INTEGER seekPos,
+	PDEVICE pDevice,
 	UINT uiBytesPerSector,
 	PFAT pFat,
+	UINT uiCluster,
 	_TCHAR* pTab
 ) {
-	if (uiBytesPerSector == 0 ||
-		pFat->SecPerClus == 0 ||
-		uiBytesPerSector > UINT_MAX / pFat->SecPerClus) {
-		return FALSE;
-	}
-
-	UINT uiReadSize = uiBytesPerSector * pFat->SecPerClus;
-	LPBYTE lpBuf = (LPBYTE)calloc(uiReadSize, sizeof(BYTE));
+	UINT uiSize = 0;
+	LPBYTE lpBuf = ReadFATDirectory(pDevice, uiBytesPerSector, pFat, uiCluster, &uiSize);
 	if (!lpBuf) {
-		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 		return FALSE;
 	}
-	SetFilePointerEx(handle, seekPos, NULL, FILE_BEGIN);
-	BOOL bRet = FALSE;
-	DWORD dwBytesRead = 0;
-	UINT cnt = pFat->RootEntCnt;
-	if (cnt == 0) {
-		cnt = uiReadSize;
-	}
-	BOOL bRoop = TRUE;
-	while (bRoop) {
-		bRet = ReadFile(handle, lpBuf, uiReadSize, &dwBytesRead, 0);
-		if (bRet) {
-			if (uiReadSize == dwBytesRead) {
-				for (UINT i = 0; i <= cnt; i += 32) {
-					if (i >= cnt || lpBuf[i] == 0) {
-						bRoop = FALSE;
-						break;
-					}
-					else if (lpBuf[i] == 0xe5) {
-						OutputVolDescLog("%sDeleted Entry\n", &pTab[0]);
-					}
-					else if ((lpBuf[11 + i] & 0x0f) == 0x0f) {
-						OutputFsFATLDirEntry(lpBuf, &i, pTab);
-					}
-					else {
-						OutputFsFATDirEntry(lpBuf, i, pTab);
 
-						UINT FstClus = MAKEUINT(MAKEWORD(lpBuf[26 + i], lpBuf[27 + i]), MAKEWORD(lpBuf[20 + i], lpBuf[21 + i]));
-						if (FstClus != 0 && (lpBuf[11 + i] & 0x10) == 0x10 && lpBuf[i] != '.') {
-							UINT64 ui64NextReadSec = pFat->DataStartSector
-								+ (UINT64)(FstClus - 2U) * pFat->SecPerClus;
-
-							LARGE_INTEGER seekPosNext;
-							seekPosNext.QuadPart =
-								(LONGLONG)(ui64NextReadSec * uiBytesPerSector);
-							size_t idx = _tcslen(&pTab[0]);
-							pTab[idx] = '\t';
-							OutputVolDescLog("%s", &pTab[0]);
-							OutputVolDescWithLBALog1("DirectoryEntry", (INT)ui64NextReadSec);
-							ReadFATDirectoryRecord(handle, seekPosNext, uiBytesPerSector, pFat, pTab);
-							pTab[idx] = 0;
-						}
-					}
-				}
-			}
-			else {
-				OutputErrorString(
-					"Read size is different. NumberOfBytesToRead: %u, NumberOfBytesRead: %lu\n"
-					, uiReadSize, dwBytesRead);
-			}
+	for (UINT i = 0; i < uiSize && lpBuf[i] != 0; i += 32) {
+		if (lpBuf[i] == 0xe5) {
+			OutputVolDescLog("%sDeleted Entry\n", &pTab[0]);
+		}
+		else if ((lpBuf[11 + i] & 0x0f) == 0x0f) {
+			OutputFsFATLDirEntry(lpBuf, uiSize, &i, pTab);
 		}
 		else {
-			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+			OutputFsFATDirEntry(lpBuf, i, pTab);
+
+			// OS/2 uses the high word for the extended attributes on FAT12 and FAT16
+			CONST WORD FstClusHI = (WORD)(pFat->uiFatBits == 32 ? MAKEWORD(lpBuf[20 + i], lpBuf[21 + i]) : 0);
+			CONST UINT FstClus = MAKEUINT(MAKEWORD(lpBuf[26 + i], lpBuf[27 + i]), FstClusHI);
+			if (FstClus != 0 && (lpBuf[11 + i] & 0x10) == 0x10 && lpBuf[i] != '.') {
+				CONST size_t idx = _tcslen(&pTab[0]);
+				// szTab is full
+				if (idx < 255) {
+					pTab[idx] = '\t';
+					OutputVolDescLog("%s", &pTab[0]);
+					OutputVolDescWithLBALog1("DirectoryEntry", (INT)(pFat->DataStartSector + (FstClus - 2) * pFat->SecPerClus));
+					ReadFATDirectoryRecord(pDevice, uiBytesPerSector, pFat, FstClus, pTab);
+					pTab[idx] = 0;
+				}
+			}
 		}
 	}
 	FreeAndNull(lpBuf);
-	return bRet;
+	return TRUE;
 }
 
+// The clusters are in the file allocation table if ui64DirectorySize is 0, otherwise they are contiguous
 static BOOL ReadExFATDirectoryEntry(
-#if defined(_WIN32)
-	HANDLE handle,
-#elif defined(__linux__)
-	int handle,
-#elif defined(__APPLE__) && defined(__MACH__)
-	SCSITaskInterface** handle,
-#endif
+	PDEVICE pDevice,
 	UINT uiBytesPerSector,
 	PEXFAT pExFat,
+	UINT uiCluster,
+	UINT64 ui64DirectorySize,
 	_TCHAR* pTab
 ) {
 	LPBYTE lpBuf = (LPBYTE)calloc(uiBytesPerSector, sizeof(BYTE));
@@ -329,95 +411,100 @@ static BOOL ReadExFATDirectoryEntry(
 		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 		return FALSE;
 	}
-	BOOL bRet = FALSE;
-	DWORD dwBytesRead = 0;
+	CONST UINT64 ui64ClusterSize = (UINT64)pExFat->SectorsPerClusterShift * uiBytesPerSector;
 	BOOL bEof = FALSE;
-	UINT uiCnt = 0;
 	BOOL bName1st = FALSE;
 	INT NameLength = 0;
 	WORD attr = 0;
 	UINT FirstCluster = 0;
+	UINT64 ui64ContiguousSize = 0;
 
-	while (1) {
-		LARGE_INTEGER seekPos;
-		seekPos.QuadPart = ((LONGLONG)pExFat->DirStartSector + uiCnt) * uiBytesPerSector;
-		SetFilePointerEx(handle, seekPos, NULL, FILE_BEGIN);
+	while (!bEof && ui64ClusterSize != 0 && uiCluster - 2 < pExFat->ClusterCount &&
+		IsUnreadCluster(&pExFat->readClusters, uiCluster)) {
+		for (UINT uiCnt = 0; uiCnt < pExFat->SectorsPerClusterShift && !bEof; uiCnt++) {
+			CONST UINT64 ui64Sector = pExFat->ClusterHeapOffset + (UINT64)(uiCluster - 2) * pExFat->SectorsPerClusterShift + uiCnt;
+			if (!ReadFileSystemSector(pDevice, ui64Sector, lpBuf, uiBytesPerSector, uiBytesPerSector)) {
+				bEof = TRUE;
+				break;
+			}
+			OutputMainChannel(fileMainInfo, lpBuf, _T("exFAT Directory Entry"), (INT)ui64Sector, uiBytesPerSector);
+			CONST INT nEntryCnt = (INT)(uiBytesPerSector / 32U);
 
-		bRet = ReadFile(handle, lpBuf, uiBytesPerSector, &dwBytesRead, 0);
-		if (bRet) {
-			if (uiBytesPerSector == dwBytesRead) {
-				OutputMainChannel(fileMainInfo, lpBuf, _T("exFAT Directory Entry"), (INT)(pExFat->DirStartSector + uiCnt), uiBytesPerSector);
-				const INT nEntryCnt = (INT)(uiBytesPerSector / 32U);
-
-				for (INT i = 0; i < nEntryCnt; i++) {
-					BYTE entry = lpBuf[i * 32];
-					if (entry == 0) {
-						bEof = TRUE;
-						break;
-					}
-					else if (1 <= entry && entry <= 0x7f) {
-						continue;
-					}
-					else if (entry == 0x81) {
-						OutputFsExFATDirectoryEntry0x81(lpBuf, i, pTab);
-					}
-					else if (entry == 0x82) {
-						OutputFsExFATDirectoryEntry0x82(lpBuf, i, pTab);
-					}
-					else if (entry == 0x83) {
-						OutputFsExFATDirectoryEntry0x83(lpBuf, i, pTab);
-					}
-					else if (entry == 0x85) {
-						attr = MAKEWORD(lpBuf[i * 32 + 4], lpBuf[i * 32 + 5]);
-						OutputFsExFATDirectoryEntry0x85(lpBuf, attr, i, pTab);
-					}
-					else if (entry == 0xa0) {
-						OutputFsExFATDirectoryEntry0xa0(lpBuf, i, pTab);
-					}
-					else if (entry == 0xc0) {
-						NameLength = lpBuf[i * 32 + 3];
-						FirstCluster = MAKEUINT(MAKEWORD(lpBuf[i * 32 + 20], lpBuf[i * 32 + 21]), MAKEWORD(lpBuf[i * 32 + 22], lpBuf[i * 32 + 23]));
-						OutputFsExFATDirectoryEntry0xc0(lpBuf, NameLength, FirstCluster, i, pTab);
-						bName1st = TRUE;
-					}
-					else if (entry == 0xc1) {
-						OutputFsExFATDirectoryEntry0xc1(lpBuf, &bName1st, i, pTab);
-						if (NameLength <= 15) {
-							OutputVolDescLog("\n");
-							if ((attr & 0x10) == 0x10) {
-								size_t idx = _tcslen(&pTab[0]);
+			for (INT i = 0; i < nEntryCnt; i++) {
+				CONST BYTE entry = lpBuf[(size_t)i * 32];
+				if (entry == 0) {
+					bEof = TRUE;
+					break;
+				}
+				else if (1 <= entry && entry <= 0x7f) {
+					continue;
+				}
+				else if (entry == 0x81) {
+					OutputFsExFATDirectoryEntry0x81(lpBuf, i, pTab);
+				}
+				else if (entry == 0x82) {
+					OutputFsExFATDirectoryEntry0x82(lpBuf, i, pTab);
+				}
+				else if (entry == 0x83) {
+					OutputFsExFATDirectoryEntry0x83(lpBuf, i, pTab);
+				}
+				else if (entry == 0x85) {
+					attr = MAKEWORD(lpBuf[i * 32 + 4], lpBuf[i * 32 + 5]);
+					OutputFsExFATDirectoryEntry0x85(lpBuf, attr, i, pTab);
+				}
+				else if (entry == 0xa0) {
+					OutputFsExFATDirectoryEntry0xa0(lpBuf, i, pTab);
+				}
+				else if (entry == 0xc0) {
+					NameLength = lpBuf[i * 32 + 3];
+					FirstCluster = MAKEUINT(MAKEWORD(lpBuf[i * 32 + 20], lpBuf[i * 32 + 21]), MAKEWORD(lpBuf[i * 32 + 22], lpBuf[i * 32 + 23]));
+					// NoFatChain: The clusters are contiguous and aren't in the file allocation table
+					ui64ContiguousSize = (lpBuf[i * 32 + 1] & 0x02) == 0 ? 0 :
+						MAKEUINT64(MAKEUINT(MAKEWORD(lpBuf[i * 32 + 24], lpBuf[i * 32 + 25]), MAKEWORD(lpBuf[i * 32 + 26], lpBuf[i * 32 + 27]))
+							, MAKEUINT(MAKEWORD(lpBuf[i * 32 + 28], lpBuf[i * 32 + 29]), MAKEWORD(lpBuf[i * 32 + 30], lpBuf[i * 32 + 31])));
+					OutputFsExFATDirectoryEntry0xc0(lpBuf, NameLength, FirstCluster, i, pTab);
+					bName1st = TRUE;
+				}
+				else if (entry == 0xc1) {
+					OutputFsExFATDirectoryEntry0xc1(lpBuf, &bName1st, i, pTab);
+					if (NameLength <= 15) {
+						OutputVolDescLog("\n");
+						if ((attr & 0x10) == 0x10) {
+							CONST size_t idx = _tcslen(&pTab[0]);
+							// szTab is full
+							if (idx < 255) {
 								pTab[idx] = '\t';
-								UINT uiBackup = pExFat->DirStartSector;
-								pExFat->DirStartSector = GetLBAfromClusterNumber(pExFat, FirstCluster);
-								ReadExFATDirectoryEntry(handle, uiBytesPerSector, pExFat, pTab);
-								pExFat->DirStartSector = uiBackup;
+								ReadExFATDirectoryEntry(pDevice, uiBytesPerSector, pExFat, FirstCluster, ui64ContiguousSize, pTab);
 								pTab[idx] = 0;
 							}
 						}
-						else {
-							NameLength -= 15;
-						}
 					}
 					else {
-						OutputVolDescLog(
-							"%sOther Entry\n"
-							"%s\t                EntryType: %02x\n"
-							, &pTab[0], &pTab[0], entry
-						);
+						NameLength -= 15;
 					}
 				}
-
-				if (bEof) {
-					break;
-				}
 				else {
-					uiCnt++;
+					OutputVolDescLog(
+						"%sOther Entry\n"
+						"%s\t                EntryType: %02x\n"
+						, &pTab[0], &pTab[0], entry
+					);
 				}
 			}
 		}
+		if (ui64DirectorySize == 0) {
+			uiCluster = GetNextCluster(pDevice, uiBytesPerSector, pExFat->FatOffset, 32, uiCluster);
+		}
+		else if (ui64DirectorySize > ui64ClusterSize) {
+			ui64DirectorySize -= ui64ClusterSize;
+			uiCluster++;
+		}
+		else {
+			break;
+		}
 	}
 	FreeAndNull(lpBuf);
-	return bRet;
+	return TRUE;
 }
 
 static BOOL ReadFileSystem(
@@ -427,6 +514,7 @@ static BOOL ReadFileSystem(
 ) {
 	DWORD dwBytesRead = 0;
 	BOOL bHfs = FALSE;
+	BOOL bSeeked = FALSE;
 	UINT uiFirstPartition = 0;
 	BOOL bRet = ReadFile(pDevice->hDevice, lpBuf, pDisc->uiBytesPerSector, &dwBytesRead, 0);
 	if (bRet) {
@@ -434,23 +522,25 @@ static BOOL ReadFileSystem(
 			if (IsFat(lpBuf)) {
 				_TCHAR szTab[256] = {};
 				if (IsExFat(lpBuf)) {
-					EXFAT exFat = { 0, 1, 0 };
+					EXFAT exFat = { 0, 1, 0, 0, 0, 0, {} };
 					OutputFsExFAT(lpBuf, &exFat);
 
 					szTab[0] = _T('\t');
 					OutputVolDescLog("%s", szTab);
 					OutputVolDescWithLBALog1("exFAT DirectoryEntry", (INT)exFat.DirStartSector);
-					ReadExFATDirectoryEntry(pDevice->hDevice, pDisc->uiBytesPerSector, &exFat, szTab);
+					ReadExFATDirectoryEntry(pDevice, pDisc->uiBytesPerSector, &exFat, exFat.RootDirCluster, 0, szTab);
+					FreeAndNull(exFat.readClusters.pCluster);
 				}
 				else {
 					FAT fat = {};
 					OutputFsFileAllocationTable(lpBuf, &fat);
 					szTab[0] = _T('\t');
 					OutputVolDescLog("%s", szTab);
-					OutputVolDescWithLBALog1("FAT DirectoryEntry", (INT)fat.RootDirStartSector);
-					LARGE_INTEGER seekPos;
-					seekPos.QuadPart = (LONGLONG)fat.RootDirStartSector * (LONGLONG)pDisc->uiBytesPerSector;
-					ReadFATDirectoryRecord(pDevice->hDevice, seekPos, pDisc->uiBytesPerSector, &fat, szTab);
+					// The root directory of FAT32 is in a cluster
+					OutputVolDescWithLBALog1("FAT DirectoryEntry", (INT)(fat.RootDirCluster == 0 ?
+						fat.RootDirStartSector : fat.DataStartSector + (fat.RootDirCluster - 2) * fat.SecPerClus));
+					ReadFATDirectoryRecord(pDevice, pDisc->uiBytesPerSector, &fat, fat.RootDirCluster, szTab);
+					FreeAndNull(fat.readClusters.pCluster);
 				}
 			}
 			else if (IsDriverDescriptorRecord(lpBuf)) {
@@ -469,13 +559,20 @@ static BOOL ReadFileSystem(
 							break;
 						}
 						else {
-							if (bHfs) {
+							// A damaged partition can start before the partition map
+							if (bHfs && !bSeeked) {
 								LARGE_INTEGER seekPos;
 								seekPos.QuadPart = (LONGLONG)uiFirstPartition * pDisc->uiBytesPerSector;
-								SetFilePointerEx(pDevice->hDevice, seekPos, NULL, FILE_BEGIN);
-								bHfs = FALSE;
+								if (!SetFilePointerEx(pDevice->hDevice, seekPos, NULL, FILE_BEGIN)) {
+									OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+									break;
+								}
+								bSeeked = TRUE;
 							}
 						}
+					}
+					else {
+						break;
 					}
 				}
 			}

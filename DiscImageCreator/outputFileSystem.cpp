@@ -645,6 +645,7 @@ VOID OutputFsFileAllocationTable(
 			, MAKEWORD(lpBuf[48], lpBuf[49])
 			, MAKEWORD(lpBuf[50], lpBuf[51])
 		);
+		fat->RootDirCluster = MAKEUINT(MAKEWORD(lpBuf[44], lpBuf[45]), MAKEWORD(lpBuf[46], lpBuf[47]));
 		i = 64;
 	}
 	OutputVolDescLog(
@@ -674,12 +675,15 @@ VOID OutputFsFileAllocationTable(
 	WORD FatStartSector = RsvdSecCnt;
 	UINT FatSectorSize = FATSz * NumFATs;
 	fat->RootDirStartSector = FatStartSector + FatSectorSize;
-	UINT RootDirSectorSize = (UINT)(32 * fat->RootEntCnt + BytsPerSec - 1) / BytsPerSec;
+	const UINT RootDirSectorSize = BytsPerSec != 0 ? (UINT)(32 * fat->RootEntCnt + BytsPerSec - 1) / BytsPerSec : 0;
 	fat->DataStartSector = fat->RootDirStartSector + RootDirSectorSize;
 
 	UINT TotSec = TotSec16 != 0 ? TotSec16 : TotSec32;
 	UINT DataSectorSize = TotSec - fat->DataStartSector;
-	UINT CountofClusters = DataSectorSize / fat->SecPerClus;
+	const UINT CountofClusters = fat->SecPerClus != 0 ? DataSectorSize / fat->SecPerClus : 0;
+	fat->FatStartSector = FatStartSector;
+	fat->CountofClusters = CountofClusters;
+	fat->uiFatBits = i == 64 ? 32U : CountofClusters < 4085 ? 12U : 16U;
 	OutputVolDescLog(
 		"\t    FatStartSector: %u\n"
 		"\t     FatSectorSize: %u\n"
@@ -693,10 +697,10 @@ VOID OutputFsFileAllocationTable(
 		, fat->DataStartSector, DataSectorSize
 		, CountofClusters
 	);
-	if (CountofClusters <= 4085) {
+	if (fat->uiFatBits == 12) {
 		OutputVolDescLog(" => FAT12\n");
 	}
-	else if (4086 <= CountofClusters && CountofClusters <= 65525) {
+	else if (fat->uiFatBits == 16) {
 		OutputVolDescLog(" => FAT16\n");
 	}
 	else {
@@ -706,6 +710,7 @@ VOID OutputFsFileAllocationTable(
 
 VOID OutputFsFATLDirEntry(
 	LPBYTE lpBuf,
+	UINT uiBufSize,
 	LPUINT i,
 	_TCHAR* pTab
 ) {
@@ -714,7 +719,7 @@ VOID OutputFsFATLDirEntry(
 	OutputVolDescLog("%s        LDIR_Ord: ", &pTab[0]);
 	const UINT order = lpBuf[*i] & 0x1fU;
 	if ((lpBuf[*i] & 0x40U) != 0 && order >= 1U && order <= 20U &&
-		*i <= UINT_MAX - 32U * order) {
+		32U * order <= uiBufSize - *i) {
 		for (UINT h = 0; h < order; h++) {
 			const UINT j = 32U * (order - 1U - h);
 			const UINT k = 26U * h;
@@ -866,6 +871,9 @@ VOID OutputFsExFAT(
 		pExFat->SectorsPerClusterShift *= 2;
 	}
 	pExFat->DirStartSector = GetLBAfromClusterNumber(pExFat, FirstClusterOfRootDirectory);
+	pExFat->FatOffset = MAKEUINT(MAKEWORD(lpBuf[80], lpBuf[81]), MAKEWORD(lpBuf[82], lpBuf[83]));
+	pExFat->ClusterCount = MAKEUINT(MAKEWORD(lpBuf[92], lpBuf[93]), MAKEWORD(lpBuf[94], lpBuf[95]));
+	pExFat->RootDirCluster = FirstClusterOfRootDirectory;
 	OutputVolDescLog(
 		"\t         RootDirStartSector: %u (%u + %u * %u)\n"
 		"\t    RootDirStartSectorOfRaw: %llu (%u + %llu)\n"
