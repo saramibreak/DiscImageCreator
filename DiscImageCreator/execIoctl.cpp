@@ -688,6 +688,7 @@ BOOL ScsiPassThroughDirect(
 		return FALSE;
 	}
 #endif
+	LPBYTE lpCmd = (LPBYTE)lpCdb;
 	DWORD dwLength = sizeof(SCSI_PASS_THROUGH_DIRECT_WITH_BUFFER);
 	DWORD dwReturned = 0;
 	BOOL bRet = TRUE;
@@ -718,37 +719,23 @@ BOOL ScsiPassThroughDirect(
 			bNoSense = TRUE;
 		}
 #if defined(_WIN32)
-		if (swb.Sptd.ScsiStatus >= SCSISTAT_CHECK_CONDITION && !bNoSense) {
-			INT nLBA = 0;
-			if (swb.Sptd.Cdb[0] == 0x28 || swb.Sptd.Cdb[0] == 0xa8 || swb.Sptd.Cdb[0] == 0xad ||
-				swb.Sptd.Cdb[0] == 0xbe || swb.Sptd.Cdb[0] == 0xd8) {
-				nLBA = (swb.Sptd.Cdb[2] << 24) + (swb.Sptd.Cdb[3] << 16)
-					+ (swb.Sptd.Cdb[4] << 8) + swb.Sptd.Cdb[5];
-			}
+		CONST BYTE byStatus = swb.Sptd.ScsiStatus;
+#elif defined(__linux__)
+		CONST BYTE byStatus = swb.io_hdr.status;
+#elif defined(__APPLE__) && defined(__MACH__)
+		CONST BYTE byStatus = (BYTE)swb.taskStatus;
+#endif
+		if (byStatus >= SCSISTAT_CHECK_CONDITION && !bNoSense) {
 			if (bOutputMsg) {
+				INT nLBA = 0;
+				if (lpCmd[0] == 0x28 || lpCmd[0] == 0xa8 || lpCmd[0] == 0xad ||
+					lpCmd[0] == 0xbe || lpCmd[0] == 0xd8) {
+					nLBA = (lpCmd[2] << 24) + (lpCmd[3] << 16) + (lpCmd[4] << 8) + lpCmd[5];
+				}
 				OutputLog(standardError | fileMainError
 					, "\r" STR_LBA "[F:%s][L:%ld]\n\tOpcode: %#02x\n"
-					, nLBA, (UINT)nLBA, pszFuncName, lLineNum, swb.Sptd.Cdb[0]);
-				OutputScsiStatus(swb.Sptd.ScsiStatus);
-			}
-#elif defined(__linux__)
-		if (swb.io_hdr.status >= SCSISTAT_CHECK_CONDITION && !bNoSense) {
-			INT nLBA = 0;
-			if (swb.io_hdr.cmdp[0] == 0xa8 || swb.io_hdr.cmdp[0] == 0xad ||
-				swb.io_hdr.cmdp[0] == 0xbe || swb.io_hdr.cmdp[0] == 0xd8) {
-				nLBA = (swb.io_hdr.cmdp[2] << 24) + (swb.io_hdr.cmdp[3] << 16)
-					+ (swb.io_hdr.cmdp[4] << 8) + swb.io_hdr.cmdp[5];
-			}
-			if (bOutputMsg) {
-				OutputLog(standardError | fileMainError
-					, "\rLBA[%06d, %#07x]: [F:%s][L:%ld]\n\tOpcode: %#02x\n"
-					, nLBA, (UINT)nLBA, pszFuncName, lLineNum, swb.io_hdr.cmdp[0]);
-				OutputScsiStatus(swb.io_hdr.status);
-			}
-#elif defined(__APPLE__) && defined(__MACH__)
-		if (swb.taskStatus >= SCSISTAT_CHECK_CONDITION && !bNoSense) {
-#endif
-			if (bOutputMsg) {
+					, nLBA, (UINT)nLBA, pszFuncName, lLineNum, lpCmd[0]);
+				OutputScsiStatus(byStatus);
 				OutputSenseData(&swb.SenseData);
 			}
 			if (swb.SenseData.SenseKey == SCSI_SENSE_UNIT_ATTENTION) {
@@ -772,7 +759,6 @@ BOOL ScsiPassThroughDirect(
 		FreeAndNull(range);
 #endif
 	}
-	LPBYTE lpCmd = (LPBYTE)lpCdb;
 	if (bRet && *byScsiStatus == SCSISTAT_GOOD && lpCmd[0] == SCSIOP_PLXTR_READ_CDDA) {
 		// Some adapters return good status with less data than requested
 #if defined(_WIN32)
