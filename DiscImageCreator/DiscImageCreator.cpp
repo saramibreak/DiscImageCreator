@@ -528,7 +528,7 @@ static int execForDumping(PEXEC_TYPE pExecType, PEXT_ARG pExtArg, _TCHAR* pszFul
 		if (bRet && (*pExecType != audio && *pExecType != data)) {
 			bRet = ReadWriteDat(pExecType, pExtArg, pDevice, pDisc, pszFullPath, s_szDir, SUB_DESYNC_TYPE::NoDesync, &hash);
 			if (pDisc->SUB.byDesync) {
-				bRet = ReadWriteDat(pExecType, pExtArg, pDevice, pDisc, pszFullPath, s_szDir, SUB_DESYNC_TYPE::Desync, &hash);
+				bRet = ReadWriteDat(pExecType, pExtArg, pDevice, pDisc, pszFullPath, s_szDir, SUB_DESYNC_TYPE::Desync, &hash) && bRet;
 			}
 		}
 		FreeAndNull(hash.pHashChunk);
@@ -2274,10 +2274,14 @@ int main(int argc, char* argv[])
 			}
 			if (nRet) {
 				nRet = exec(argv, &execType, &extArg, szFullPath);
-			}
 #ifndef _DEBUG
-			FcloseAndNull(g_LogFile.fpCommandLine);
+				FcloseAndNull(g_LogFile.fpCommandLine);
 #endif
+				if (g_bFileError) {
+					OutputErrorString("Some files are incomplete. Check the free disk space\n");
+					nRet = FALSE;
+				}
+			}
 			now = time(NULL);
 			ts = localtime(&now);
 			_tcsftime(szBuf, SIZE_OF_ARRAY(szBuf), _T("%FT%T%z"), ts);

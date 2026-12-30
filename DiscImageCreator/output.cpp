@@ -57,6 +57,9 @@ FILE* CreateOrOpenFile(
 		UINT pathSize = UINT(_tcslen(szDir) + _tcslen(szFname) + _tcslen(pszPlusFname) + _tcslen(pszExt));
 		if (pathSize > _MAX_FNAME) {
 			OutputErrorString("Path size is too long: %u\n", pathSize);
+			if (pszMode[0] == _T('w')) {
+				g_bFileError = TRUE;
+			}
 			return NULL;
 		}
 		_tcsncat(szFname, pszPlusFname, sizeof(szFname) - _tcslen(szFname) - 1);
@@ -93,6 +96,9 @@ FILE* CreateOrOpenFile(
 	}
 	FILE* fp = _tfopen(szDstPath, pszMode);
 	if (!fp) {
+		if (pszMode[0] == _T('w')) {
+			g_bFileError = TRUE;
+		}
 		return NULL;
 	}
 #ifndef _WIN32
@@ -156,6 +162,21 @@ FILE* OpenProgrammabledFile(
 #endif
 	}
 	return fp;
+}
+
+BOOL g_bFileError = FALSE;
+
+// Writes can also fail when the buffer is flushed here, e.g. because the disk is full
+VOID CloseFile(
+	FILE* fp
+) {
+	if (ferror(fp)) {
+		g_bFileError = TRUE;
+	}
+	if (fclose(fp) != 0) {
+		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+		g_bFileError = TRUE;
+	}
 }
 
 VOID WriteCcdForDisc(

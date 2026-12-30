@@ -177,6 +177,9 @@ BOOL ReadTOC(
 				fwrite(&pDisc->SCSI.toc, sizeof(BYTE), CDROM_TOC_SIZE, fpToc);
 				FcloseAndNull(fpToc);
 			}
+			else {
+				OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+			}
 		}
 	}
 	return TRUE;

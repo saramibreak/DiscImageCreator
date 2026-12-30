@@ -97,6 +97,10 @@ BOOL ReadDVDReverse(
 				}
 			}
 			fwrite(lpBuf, sizeof(BYTE), (size_t)DISC_MAIN_DATA_SIZE, fpRev);
+			if (ferror(fpRev)) {
+				OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+				throw FALSE;
+			}
 			OutputString("\rCreating _reverse.iso(LBA) %8d/%8d", nLBA, nLastLBA);
 		}
 		OutputString("\n");
@@ -509,6 +513,10 @@ BOOL ReadDVD(
 				uiRetryCnt = 0;
 			}
 			WriteBufWithCalc(pExtArg, lpBuf, DISC_MAIN_DATA_SIZE, transferLen.AsULong, fp, pHash);
+			if (ferror(fp)) {
+				OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+				throw FALSE;
+			}
 			OutputString("\rCreating iso(LBA) %8u/%8d", (UINT)nLBA + (UINT)transferLen.AsULong, nTotalLength);
 		}
 		if (*pExecType == xbox) {

@@ -221,6 +221,10 @@ static BOOL Read10(
 			return FALSE;
 		}
 		WriteBufWithCalc(pExtArg, lpBuf, pDisc->uiBytesPerSector, uiTransferLen, fp, pHash);
+		if (ferror(fp)) {
+			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+			return FALSE;
+		}
 		OutputString("\rCreating bin (Block) %u/%u", uiLBA + uiTransferLen, uiBlkSize);
 	}
 	_tcsncpy(pHash->pHashChunk[pHash->uiIndex].szFnameAndExt, szFnameAndExt, SIZE_OF_ARRAY(pHash->pHashChunk[pHash->uiIndex].szFnameAndExt));

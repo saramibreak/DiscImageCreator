@@ -1009,6 +1009,7 @@ static BOOL ProcessDescramble(
 		OutputString("Copying .scm to .img\n");
 		if (!CopyFile(pszOutScmFile, pszNewPath, FALSE)) {
 			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+			g_bFileError = TRUE;
 			return FALSE;
 		}
 		SetLBAtoDescrambleSector(pDisc, pszPath);
@@ -1400,6 +1401,10 @@ BOOL ReadCDAll(
 					}
 					// Write track to scrambled
 					WriteMainChannel(pExecType, pExtArg, pDisc, pDiscPerSector->data.current, nLBA, fpScm);
+					if (ferror(fpScm)) {
+						OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+						throw FALSE;
+					}
 #ifdef _DEBUG
 					if (nLBA == pDisc->MAIN.nFix1stLBAof2ndSession || n2ndSessionLBA == nLBA) {
 						OutputMainChannel(fileMainInfo, pDiscPerSector->data.current, NULL, nLBA, CD_RAW_SECTOR_SIZE);
@@ -2345,6 +2350,10 @@ BOOL ReadCDPartial(
 				}
 				// Write track to scrambled
 				WriteMainChannel(pExecType, pExtArg, pDisc, pDiscPerSector->data.current, nLBA, fpBin);
+				if (ferror(fpBin)) {
+					OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+					throw FALSE;
+				}
 #if 0
 				OutputMainChannel(standardOut, pDiscPerSector->data.current, NULL, nLBA, 2352);
 #endif
@@ -2983,6 +2992,7 @@ BOOL ReadCDForTages(
 	}
 	FcloseAndNull(fpBinForward);
 	FcloseAndNull(fpSubForward);
+	FcloseAndNull(fpSubInterleave);
 	FreeAndNull(pBuf);
 	if (1 <= pExtArg->uiSubAddionalNum) {
 		FreeAndNull(pNextBuf);
@@ -3274,6 +3284,8 @@ BOOL ReadCDOutOfRange(
 				CD_RAW_SECTOR_WITH_SUBCODE_SIZE, _T(__FUNCTION__), __LINE__)
 				|| byScsiStatus >= SCSISTAT_CHECK_CONDITION) {
 				OutputLog(standardOut | fileDisc, "can't read\n");
+				FcloseAndNull(fpMain);
+				FcloseAndNull(fpSub);
 				return FALSE;
 			}
 			AlignRowSubcode(lpSubcode, &aBuf[CD_RAW_SECTOR_SIZE]);
@@ -3390,6 +3402,8 @@ BOOL ReadCDOutOfRange(
 			CD_RAW_SECTOR_WITH_SUBCODE_SIZE, _T(__FUNCTION__), __LINE__)
 			|| byScsiStatus >= SCSISTAT_CHECK_CONDITION) {
 			OutputLog(standardOut | fileDisc, "can't read\n");
+			FcloseAndNull(fpMain);
+			FcloseAndNull(fpSub);
 			return FALSE;
 		}
 		AlignRowSubcode(lpSubcode, &aBuf[CD_RAW_SECTOR_SIZE]);
@@ -3517,6 +3531,8 @@ BOOL ReadCDOutOfRange(
 			CD_RAW_SECTOR_WITH_SUBCODE_SIZE * 4, _T(__FUNCTION__), __LINE__)
 			|| byScsiStatus >= SCSISTAT_CHECK_CONDITION) {
 			OutputLog(standardOut | fileDisc, "can't read\n");
+			FcloseAndNull(fpMain);
+			FcloseAndNull(fpSub);
 			return FALSE;
 		}
 		if (bTrack1) {

@@ -1758,14 +1758,14 @@ BOOL AnalyzeIfoFile(
 				if (fpVts) {
 #endif
 					if (fread(pSector, sizeof(BYTE), DISC_MAIN_DATA_SIZE, fpVts) != DISC_MAIN_DATA_SIZE) {
-						FcloseAndNull(fpVts);
+						(void)fclose(fpVts);
 						break;
 					}
 					LONG lStartOfsOfPgci = MAKELONG(MAKEDWORD(pSector[0xcf], pSector[0xce]), MAKEDWORD(pSector[0xcd], pSector[0xcc]));
 					fseek(fpVts, DISC_MAIN_DATA_SIZE * lStartOfsOfPgci, SEEK_SET);
 
 					if (fread(pSector, sizeof(BYTE), 8, fpVts) != 8) {
-						FcloseAndNull(fpVts);
+						(void)fclose(fpVts);
 						break;
 					}
 					fseek(fpVts, -8, SEEK_CUR);
@@ -1775,7 +1775,7 @@ BOOL AnalyzeIfoFile(
 					if (stBufSize < wByteOfPgciSrpTbl + 8) {
 						if (NULL == (pTmpBuf = (LPBYTE)realloc(pSector, wByteOfPgciSrpTbl + 8))) {
 							OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
-							FcloseAndNull(fpVts);
+							(void)fclose(fpVts);
 							throw FALSE;
 						}
 						else {
@@ -1784,7 +1784,7 @@ BOOL AnalyzeIfoFile(
 						}
 					}
 					if (fread(pSector, sizeof(BYTE), 8 + wByteOfPgciSrpTbl, fpVts) != 8 + wByteOfPgciSrpTbl) {
-						FcloseAndNull(fpVts);
+						(void)fclose(fpVts);
 						break;
 					}
 
@@ -1803,7 +1803,7 @@ BOOL AnalyzeIfoFile(
 							, szFnameAndExt, x + 1, nNumOfPrograms, nNumOfCells, uiPlayBackTimeH, uiPlayBackTimeM, uiPlayBackTimeS);
 						nPgcCnt++;
 					}
-					FcloseAndNull(fpVts);
+					(void)fclose(fpVts);
 				}
 				else {
 					bRet = FALSE;
@@ -1819,7 +1819,8 @@ BOOL AnalyzeIfoFile(
 		catch (BOOL bErr) {
 			bRet = bErr;
 		}
-		FcloseAndNull(fp);
+		// This file is on the disc, so it can have read errors
+		(void)fclose(fp);
 		FreeAndNull(lpPgciStartByte);
 		FreeAndNull(pSector);
 	}
