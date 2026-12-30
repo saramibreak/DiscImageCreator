@@ -221,6 +221,17 @@ UINT16 ReadUtf16LE(
 	return (UINT16)((UINT)p[0] | ((UINT)p[1] << 8));
 }
 
+size_t GetUtf16LELength(
+	const BYTE* src,
+	size_t maxUnits
+) {
+	size_t units = 0;
+	while (units < maxUnits && ReadUtf16LE(src + units * 2U) != 0) {
+		units++;
+	}
+	return units;
+}
+
 BOOL Utf16LEToWide(
 	const BYTE* src,
 	size_t count,
@@ -265,6 +276,26 @@ BOOL Utf16LEToWide(
 	}
 	dst[pos] = L'\0';
 	return TRUE;
+}
+
+BOOL Utf16LEToText(
+	const BYTE* src,
+	size_t count,
+	_TCHAR* dst,
+	size_t capacity
+) {
+#ifdef UNICODE
+	return Utf16LEToWide(src, count, dst, capacity);
+#else
+	WCHAR wide[FILE_VERSION_SIZE] = {};
+	if (!Utf16LEToWide(src, count, wide, SIZE_OF_ARRAY(wide)) ||
+		!WideCharToMultiByte(CP_UTF8, 0, wide, -1, dst, (INT)capacity, NULL, NULL)) {
+		// dst can be filled without a terminator when it is too small
+		dst[0] = '\0';
+		return FALSE;
+	}
+	return TRUE;
+#endif
 }
 
 BOOL GetDoubleByteTextLength(
