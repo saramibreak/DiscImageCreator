@@ -2685,6 +2685,14 @@ BOOL ReadCDForTages(
 		INT n1stLBA = nStart + pDisc->MAIN.nOffsetStart - 1;
 		INT nLastLBA = nEnd + pDisc->MAIN.nOffsetEnd + 1;
 		INT nLBA = n1stLBA;
+		// With data, this is 0 if the disc has an offset
+		if (pDisc->MAIN.nFixStartLBA <= n1stLBA) {
+			pDisc->MAIN.nFixStartLBA = n1stLBA + 1;
+		}
+		// With a positive offset of whole sectors, this is one sector too far
+		if (nLastLBA < pDisc->MAIN.nFixEndLBA) {
+			pDisc->MAIN.nFixEndLBA = nLastLBA;
+		}
 		// init end
 		FlushLog();
 
@@ -2695,7 +2703,9 @@ BOOL ReadCDForTages(
 		LPDWORD lpAllSectorCrc32 = NULL;
 		LPINT lpBadSectorList = NULL;
 		LPINT lpBadSectorLBA = NULL;
-		size_t dwAllocSize = (size_t)(pDisc->SCSI.nAllLength + FIRST_TRACK_PREGAP_SIZE + LAST_TRACK_LEADOUT_SIZE);
+		// The backward pass starts one sector after the last one
+		CONST INT nAllocSectorCnt = nLastLBA - n1stLBA + 1;
+		CONST size_t dwAllocSize = (size_t)nAllocSectorCnt;
 		if (NULL == (lpAllSectorCrc32 = (LPDWORD)calloc(dwAllocSize, sizeof(DWORD)))) {
 			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 			return FALSE;
@@ -2745,7 +2755,9 @@ BOOL ReadCDForTages(
 					OutputLog(standardOut | fileMainError, "LBA[%06d, %#07x] Reread OK\n", nLBA, (UINT)nLBA);
 					nRetryCnt = 1;
 				}
-				GetCrc32(&lpAllSectorCrc32[n1stLBA - pDisc->MAIN.nOffsetStart]
+				// The first sector is nStart + nOffsetStart - 1. It can be read twice because of subQ
+				lpAllSectorCrc32[n1stLBA - nStart - pDisc->MAIN.nOffsetStart + 1] = 0;
+				GetCrc32(&lpAllSectorCrc32[n1stLBA - nStart - pDisc->MAIN.nOffsetStart + 1]
 					, pDiscPerSector->data.current, CD_RAW_SECTOR_SIZE);
 
 				SetTmpSubchFromBuffer(&pDiscPerSector->subch.current, pDiscPerSector->subcode.current);
@@ -2849,6 +2861,7 @@ BOOL ReadCDForTages(
 			if (nBadSectorCnt > 0) {
 				nLBA = lpBadSectorLBA[0];
 			}
+			CONST INT nRereadSectorCnt = nBadSectorCnt;
 			nBadSectorCnt = 0;
 
 			while (n1stLBA < nLastLBA) {
@@ -2880,14 +2893,6 @@ BOOL ReadCDForTages(
 					pDiscPerSector->bReturnCode != RETURNED_SKIP_LBA) {
 					DWORD crc32 = 0;
 					GetCrc32(&crc32, pDiscPerSector->data.current, CD_RAW_SECTOR_SIZE);
-
-					if (crc32 == lpAllSectorCrc32[nLBA - pDisc->MAIN.nOffsetStart]) {
-						BYTE m, s, f = 0;
-						LBAtoMSF(nLBA + 150, &m, &s, &f);
-						OutputLog(fileMainError, "LBA[%06d, %#07x][%02d:%02d:%02d] it's normal sector or failed to get the twin sector\n", nLBA, (UINT)nLBA, m, s, f);
-						lpBadSectorList[nBadSectorCnt++] = nLBA;
-//						OutputMainChannel(fileMainError, pDiscPerSector->data.current, "Bad twin sector", nLBA, CD_RAW_SECTOR_SIZE);
-					}
 
 					SetTmpSubchFromBuffer(&pDiscPerSector->subch.current, pDiscPerSector->subcode.current);
 					if (2 <= pExtArg->uiSubAddionalNum) {
@@ -2931,11 +2936,25 @@ BOOL ReadCDForTages(
 						SetPosOfC2Error(pDisc, nLBA, NULL, fpC2);
 						WriteC2(pExtArg, pDevice, pDiscPerSector, fpC2);
 					}
+					// With /r and two sessions, nLBA can be before the first sector
+					CONST INT nCrcIdx = nLBA - nStart - pDisc->MAIN.nOffsetStart + 1;
+					if (0 <= nCrcIdx && nCrcIdx < nAllocSectorCnt && crc32 == lpAllSectorCrc32[nCrcIdx]) {
+						BYTE m, s, f = 0;
+						LBAtoMSF(nLBA + 150, &m, &s, &f);
+						OutputLog(fileMainError, "LBA[%06d, %#07x][%02d:%02d:%02d] it's normal sector or failed to get the twin sector\n", nLBA, (UINT)nLBA, m, s, f);
+						lpBadSectorList[nBadSectorCnt++] = nLBA;
+//						OutputMainChannel(fileMainError, pDiscPerSector->data.current, "Bad twin sector", nLBA, CD_RAW_SECTOR_SIZE);
+					}
 					// Write track to scrambled
 					if (nRetryCnt != 1) {
-						fseek(fpBinBack, (nEnd - nLBA) * CD_RAW_SECTOR_SIZE, SEEK_SET);
+						// The file starts with the last sector, which is shortened by the offset
+						LONG lSeekBack = (LONG)(pDisc->MAIN.nFixEndLBA - 1 - nLBA) * CD_RAW_SECTOR_SIZE;
+						if (0 < lSeekBack && pDisc->MAIN.uiMainDataSlideSize != 0) {
+							lSeekBack -= CD_RAW_SECTOR_SIZE - (LONG)pDisc->MAIN.uiMainDataSlideSize;
+						}
+						(void)fseek(fpBinBack, lSeekBack, SEEK_SET);
 #if 0
-						if (crc32 != lpAllSectorCrc32[nLBA - pDisc->MAIN.nOffsetStart]) {
+						if (crc32 != lpAllSectorCrc32[nLBA - nStart - pDisc->MAIN.nOffsetStart + 1]) {
 							OutputMainChannel(fileMainInfo, pDiscPerSector->data.current, "Good twin sector", nLBA, CD_RAW_SECTOR_SIZE);
 						}
 #endif
@@ -2950,17 +2969,20 @@ BOOL ReadCDForTages(
 					n1stLBA++;
 				}
 				else {
-					nLBA = lpBadSectorLBA[++nBadSectorNumIdx];
-					n1stLBA = nStart + nEnd - nLBA;
+					if (++nBadSectorNumIdx >= nRereadSectorCnt) {
+						break;
+					}
+					nLBA = lpBadSectorLBA[nBadSectorNumIdx];
+					n1stLBA = nStart + pDisc->MAIN.nOffsetStart + nEnd + pDisc->MAIN.nOffsetEnd - nLBA;
 //					OutputLog(standardError | fileMainError, " nLBA: %d, n1stLBA: %d\n", nLBA, n1stLBA);
 				}
 			}
 			OutputLog(standardError | fileMainError, " BadSectorCnt: %d, Retry %d/%u\n", nBadSectorCnt, nRetryCnt, pExtArg->uiMaxRereadNum);
-			if (nRetryCnt++ == (INT)pExtArg->uiMaxRereadNum) {
+			if ((UINT)nRetryCnt++ >= pExtArg->uiMaxRereadNum) {
 				break;
 			}
 			memcpy(lpBadSectorLBA, lpBadSectorList, sizeof(INT) * dwAllocSize);
-			ZeroMemory(lpBadSectorList, sizeof(DWORD)* dwAllocSize);
+			ZeroMemory(lpBadSectorList, sizeof(INT)* dwAllocSize);
 			nBadSectorNumIdx = 0;
 		} while (nBadSectorCnt > 0);
 
@@ -3024,7 +3046,7 @@ BOOL ReadCDForTages(
 			throw FALSE;
 		}
 		fwrite(rBuf, sizeof(BYTE), (size_t)lSeek, fpBin);
-		fseek(fpBin_r, -CD_RAW_SECTOR_SIZE, SEEK_CUR);
+		(void)fseek(fpBin_r, -lSeek, SEEK_CUR);
 
 		for (DWORD i = 0; i < dwRoop; i += CD_RAW_SECTOR_SIZE) {
 			fseek(fpBin_r, -CD_RAW_SECTOR_SIZE, SEEK_CUR);
@@ -3035,7 +3057,7 @@ BOOL ReadCDForTages(
 			fwrite(rBuf, sizeof(BYTE), CD_RAW_SECTOR_SIZE, fpBin);
 			fseek(fpBin_r, -CD_RAW_SECTOR_SIZE, SEEK_CUR);
 		}
-		fseek(fpBin_r, -CD_RAW_SECTOR_SIZE, SEEK_CUR);
+		(void)fseek(fpBin_r, 0, SEEK_SET);
 		if (fread(rBuf, sizeof(BYTE), pDisc->MAIN.uiMainDataSlideSize, fpBin_r) < pDisc->MAIN.uiMainDataSlideSize) {
 			OutputErrorString("Failed to read [F:%s][L:%d]\n", _T(__FUNCTION__), __LINE__);
 			throw FALSE;
