@@ -64,6 +64,7 @@ SOURCES_C := \
   _external/libunshield/helper.o \
   _external/libunshield/libunshield.o \
   _external/libunshield/log.o \
+  _external/libunshield/setup.o \
   _external/ps3auth/auth_service.o \
   $(CRYPTO_BACKEND) \
   _external/ps3auth/data_unwrap.o \

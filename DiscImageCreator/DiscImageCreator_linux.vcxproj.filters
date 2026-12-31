@@ -243,6 +243,9 @@
     <ClCompile Include="_compat\winCompat.cpp">
       <Filter>_compat</Filter>
     </ClCompile>
+    <ClCompile Include="_external\libunshield\setup.c">
+      <Filter>_external\libunshield</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="calcHash.h">
@@ -402,9 +405,6 @@
       <Filter>_external\libunshield</Filter>
     </ClInclude>
     <ClInclude Include="_external\libunshield\converter.h">
-      <Filter>_external\libunshield</Filter>
-    </ClInclude>
-    <ClInclude Include="_external\libunshield\dirent.h">
       <Filter>_external\libunshield</Filter>
     </ClInclude>
     <ClInclude Include="_external\ps3auth\auth_service.h">
@@ -598,6 +598,15 @@
     </ClInclude>
     <ClInclude Include="_compat\reactos\winioctl_device.h">
       <Filter>_compat\reactos</Filter>
+    </ClInclude>
+    <ClInclude Include="_external\libunshield\libunshield_export.h">
+      <Filter>_external\libunshield</Filter>
+    </ClInclude>
+    <ClInclude Include="_external\libunshield\unshield_config_linux.h">
+      <Filter>_external\libunshield</Filter>
+    </ClInclude>
+    <ClInclude Include="_external\libunshield\libunshield_export_linux.h">
+      <Filter>_external\libunshield</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>
