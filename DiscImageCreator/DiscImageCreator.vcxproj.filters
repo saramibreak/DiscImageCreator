@@ -216,6 +216,18 @@
     <ClInclude Include="_external\ps3auth\odd_tables.h">
       <Filter>_external\ps3auth</Filter>
     </ClInclude>
+    <ClInclude Include="_external\libunshield\libunshield_export.h">
+      <Filter>_external\libunshield</Filter>
+    </ClInclude>
+    <ClInclude Include="_external\libunshield\libunshield_export_win32.h">
+      <Filter>_external\libunshield</Filter>
+    </ClInclude>
+    <ClInclude Include="_external\libunshield\unistd.h">
+      <Filter>_external\libunshield</Filter>
+    </ClInclude>
+    <ClInclude Include="_external\libunshield\unshield_config_win32.h">
+      <Filter>_external\libunshield</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="_external\crc16ccitt.c">
@@ -379,6 +391,9 @@
     </ClCompile>
     <ClCompile Include="_external\ps3auth\odd_tables.c">
       <Filter>_external\ps3auth</Filter>
+    </ClCompile>
+    <ClCompile Include="_external\libunshield\setup.c">
+      <Filter>_external\libunshield</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

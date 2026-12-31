@@ -291,6 +291,13 @@ typedef struct _DEVICE {
 	} FEATURE, *PFEATURE;
 } DEVICE, *PDEVICE;
 
+// Where a sector with C2 errors is written
+typedef struct {
+	INT nLBA;
+	LONG lMain;
+	LONG lC2;	// -1: not written
+} C2_ERROR_POS, *PC2_ERROR_POS;
+
 // Don't define value of BYTE(1byte) or SHOUT(2byte) before CDROM_TOC structure
 // Because Paragraph Boundary (under 4bit of start address of buffer must 0)
 // reference
@@ -339,6 +346,8 @@ typedef struct _DISC {
 		LPDWORD lpAllSectorCrc32;
 		LPINT lpAllLBAOfC2Error;
 		INT nC2ErrorCnt;
+		PC2_ERROR_POS lpC2ErrorPos;
+		INT nC2ErrorPosCnt;
 		LPINT lp1stLBAListCanDescrambled;
 		LPINT lpLastLBAListCanDescrambled;
 	} MAIN;
@@ -407,6 +416,7 @@ typedef struct _DISC {
 		UINT uiXboxLayer1SectorLength;
 		UINT securitySectorRange[23][2];	// for Xbox
 		UINT uiXboxSwapOfs;
+		UINT64 ui64FileSize;				// total size of all files
 	} DVD;
 	struct _BD {
 		INT nLBAForParamSfo[MAX_PARAMSFO_NUM];
@@ -691,7 +701,7 @@ typedef struct {
 	WORD             wLength;
 	WORD             wValueLength;
 	WORD             wType;
-	WCHAR            szKey[16];
+	WORD             szKey[16];
 	WORD             Padding1;
 	VS_FIXEDFILEINFO Value;
 } VS_VERSIONINFO, *PVS_VERSIONINFO;
@@ -701,7 +711,7 @@ typedef struct {
 	WORD        wLength;
 	WORD        wValueLength;
 	WORD        wType;
-	WCHAR       szKey[15];
+	WORD        szKey[15];
 } StringFileInfo;
 
 // https://docs.microsoft.com/en-us/windows/win32/menurc/stringtable
@@ -709,7 +719,7 @@ typedef struct {
 	WORD   wLength;
 	WORD   wValueLength;
 	WORD   wType;
-	WCHAR  szKey[9];
+	WORD   szKey[9];
 } StringTable;
 
 // https://docs.microsoft.com/en-us/windows/win32/menurc/string-str
@@ -722,7 +732,7 @@ typedef struct {
 	WORD  wValueLength;
 	WORD  wType;
 #if !defined(__midl)
-	WCHAR szKey[0];
+	WORD  szKey[0];
 #endif
 } String, *PString;
 #ifdef _MSC_VER

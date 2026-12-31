@@ -203,6 +203,7 @@
       <ForcedIncludeFiles Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
       </ForcedIncludeFiles>
     </ClCompile>
+    <ClCompile Include="_external\libunshield\setup.c" />
     <ClCompile Include="_external\md5c.c">
       <ForcedIncludeFiles Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
       </ForcedIncludeFiles>
@@ -386,11 +387,13 @@
     <ClInclude Include="_external\libarchive\config_linux.h" />
     <ClInclude Include="_external\libunshield\cabfile.h" />
     <ClInclude Include="_external\libunshield\converter.h" />
-    <ClInclude Include="_external\libunshield\dirent.h" />
     <ClInclude Include="_external\libunshield\internal.h" />
     <ClInclude Include="_external\libunshield\libunshield.h" />
+    <ClInclude Include="_external\libunshield\libunshield_export.h" />
+    <ClInclude Include="_external\libunshield\libunshield_export_linux.h" />
     <ClInclude Include="_external\libunshield\log.h" />
     <ClInclude Include="_external\libunshield\unshield_config.h" />
+    <ClInclude Include="_external\libunshield\unshield_config_linux.h" />
     <ClInclude Include="_external\mbedtls\aes.h" />
     <ClInclude Include="_external\mbedtls\aesni.h" />
     <ClInclude Include="_external\mbedtls\check_config.h" />

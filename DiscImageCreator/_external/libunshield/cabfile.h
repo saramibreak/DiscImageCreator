@@ -22,6 +22,9 @@ typedef struct
   uint32_t cab_descriptor_size;     /* 10 */
 } CommonHeader;
 
+/* Bit in volume_info, seen up to InstallShield 5: all files are next to the cabinet */
+#define VOLUME_INFO_EXTERNAL_FILES 0x20
+
 
 typedef struct
 {
@@ -50,17 +53,13 @@ typedef struct
   uint32_t file_table_size;               /* 14 */
   uint32_t file_table_size2;              /* 18 */
   uint32_t directory_count;               /* 1c */
+  uint16_t source_folder_count;           /* 22, only used up to InstallShield 5 */
   uint32_t file_count;                    /* 28 */
   uint32_t file_table_offset2;  /* 2c */
 
   uint32_t file_group_offsets[MAX_FILE_GROUP_COUNT];  /* 0x3e  */
   uint32_t component_offsets [MAX_COMPONENT_COUNT];   /* 0x15a */
 } CabDescriptor;
-
-#define FILE_SPLIT			  1U
-#define FILE_OBFUSCATED   2U
-#define FILE_COMPRESSED		4U
-#define FILE_INVALID		  8U
 
 #define LINK_NONE	0
 #define LINK_PREV	1
@@ -71,12 +70,16 @@ typedef struct
 {
   uint32_t name_offset;
   uint32_t directory_index;
+  uint16_t source_folder_index; /* only if there are source folders */
+  const char* name; /* set by unshield_file_name() */
   uint16_t flags;
   uint64_t expanded_size;
   uint64_t compressed_size;
   uint64_t data_offset;
   uint8_t md5[16];
   uint16_t volume;
+  uint16_t dos_date;
+  uint16_t dos_time;
   uint32_t link_previous;
   uint32_t link_next;
   uint8_t link_flags;

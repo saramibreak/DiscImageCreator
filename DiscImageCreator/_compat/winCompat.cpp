@@ -746,6 +746,11 @@ int DeviceIoControl(int fd, unsigned long ioCtlCode, void* inbuf, unsigned long 
 	}
 	int ret = ioctl(fd, ioCtlCode, &(p->io_hdr));
 	memcpy(&(p->SenseData), p->Dummy, 18);
+	if (ret != -1 && p->io_hdr.host_status != 0) {
+		// The command didn't complete (e.g. timeout, USB error), so there is no valid data
+		SetLastError(EIO);
+		return FALSE;
+	}
 	ret = ret != -1 ? TRUE : FALSE;
 	return ret;
 }
@@ -1021,8 +1026,16 @@ int DeviceIoControl(SCSITaskInterface** task, unsigned long aa, void* inbuf, uns
 	PSCSI_PASS_THROUGH_DIRECT_WITH_BUFFER p = (PSCSI_PASS_THROUGH_DIRECT_WITH_BUFFER)inbuf;
 	IOReturn ret = (*task)->ExecuteTaskSync(task, &(p->tmpSenseData), &(p->taskStatus), &(p->transferCount));
 	memcpy(&(p->SenseData), &(p->tmpSenseData), 18);
-	ret = ret != -1 ? TRUE : FALSE;
-	return ret;
+	SCSIServiceResponse response = kSCSIServiceResponse_SERVICE_DELIVERY_OR_TARGET_FAILURE;
+	if (ret == kIOReturnSuccess) {
+		ret = (*task)->GetSCSIServiceResponse(task, &response);
+	}
+	if (ret != kIOReturnSuccess || response == kSCSIServiceResponse_SERVICE_DELIVERY_OR_TARGET_FAILURE) {
+		// The command didn't complete (e.g. timeout, USB error), so there is no valid data
+		SetLastError(EIO);
+		return FALSE;
+	}
+	return TRUE;
 }
 #endif
 

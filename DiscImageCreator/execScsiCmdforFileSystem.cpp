@@ -354,6 +354,10 @@ static BOOL ReadDirectoryRecordDetail(
 				}
 				// not upper and current directory
 				if (!isDotOrDotDot) {
+					if (!(lpDirRec[25] & 0x02)) {
+						// Windows uses the little-endian field
+						pDisc->DVD.ui64FileSize += MAKEUINT(MAKEWORD(lpDirRec[10], lpDirRec[11]), MAKEWORD(lpDirRec[12], lpDirRec[13]));
+					}
 					if ((lpDirRec[25] & 0x02 || (pDisc->SCSI.byFormat == DISK_TYPE_CDI && lpDirRec[25] == 0))) {
 						for (UINT i = 1; i < uiDirPosNum; i++) {
 							if (uiExtentPos == pPathTblRec[i].uiPosOfDir) {

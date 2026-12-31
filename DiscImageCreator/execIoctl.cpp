@@ -16,6 +16,7 @@
 #include "struct.h"
 #include "check.h"
 #include "execIoctl.h"
+#include "execScsiCmd.h"
 #include "get.h"
 #include "output.h"
 #include "outputIoctlLog.h"
@@ -216,6 +217,27 @@ static BOOL StorageGetMediaTypesEx(
 	}
 	FreeAndNull(pGeom);
 	return bRet;
+#elif defined(__linux__)
+	// SG_IO always reads from the start of the disk, even if a partition or a logical volume is opened
+	struct stat st = {};
+	_TCHAR szDevice[_MAX_PATH] = {};
+	if (fstat(pDevice->hDevice, &st) == -1) {
+		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+		return FALSE;
+	}
+	(void)_sntprintf(szDevice, SIZE_OF_ARRAY(szDevice), _T("/sys/dev/block/%u:%u/device"), major(st.st_rdev), minor(st.st_rdev));
+	if (!PathFileExists(szDevice)) {
+		OutputErrorString("%s isn't a whole disk. Please specify the whole disk\n", pDevice->drivepath);
+		SetLastError(EINVAL);
+		return FALSE;
+	}
+	if (!GetDiskSizeForLinux(pDevice, pDisc, pDiskSize)) {
+		return FALSE;
+	}
+	OutputDiscLog(
+		OUTPUT_DHYPHEN_PLUS_STR("DISK_GEOMETRY_EX")
+		"\t            DiskSize: %llu (Bytes)\n", *pDiskSize);
+	return TRUE;
 #else
 #if defined(__linux__)
 	// SG_IO always reads from the start of the disk, even if a partition or a logical volume is opened
@@ -783,23 +805,33 @@ BOOL DVDGetRegion(
 	BOOL bRet = DeviceIoControl(pDevice->hDevice,
 		IOCTL_DVD_GET_REGION, &dvdRegion, sizeof(DVD_REGION),
 		&dvdRegion, sizeof(DVD_REGION), &dwReturned, NULL);
-#elif defined(__linux__)
-	dvd_authinfo auth_info;
-
-	memset(&auth_info, 0, sizeof(auth_info));
-	auth_info.type = DVD_LU_SEND_RPC_STATE;
-
-	int bRet = ioctl(pDevice->hDevice, DVD_AUTH, &auth_info);
-	dvdRegion.SystemRegion = auth_info.lrpcs.region_mask;
-	dvdRegion.ResetCount = auth_info.lrpcs.type;
-#elif defined(__APPLE__) && defined(__MACH__)
-	int bRet = 0;
+	if (!bRet) {
+		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+	}
+#else
+	// The key follows a header of 4 bytes
+	BYTE buf[4 + sizeof(DVD_RPC_KEY)] = {};
+	BOOL bRet = ReportKey(NULL, pDevice, 0, DvdGetRpcKey, buf, sizeof(buf));
+	CONST DVD_RPC_KEY* pRpcKey = (CONST DVD_RPC_KEY*)&buf[4];
+	if (bRet && buf[1] < 2 + sizeof(DVD_RPC_KEY)) {
+		OutputLog(standardError | fileDrive, "The drive returned no data for the region\n");
+		bRet = FALSE;
+	}
+	else if (bRet && pRpcKey->RpcScheme != 1) {
+		// The region is only valid if RpcScheme is 1
+		OutputLog(standardError | fileDrive, "This drive doesn't enforce the region (RpcScheme: %u)\n", pRpcKey->RpcScheme);
+		bRet = FALSE;
+	}
+	if (bRet) {
+		// The drive returns 0 for its own region and 1 for the others. TypeCode is 0 if no region is set
+		if (pRpcKey->TypeCode != 0) {
+			dvdRegion.SystemRegion = (UCHAR)~pRpcKey->RegionMask;
+		}
+		dvdRegion.ResetCount = pRpcKey->UserResetsAvailable;
+	}
 #endif
 	if (bRet) {
 		OutputDVDGetRegion(&dvdRegion);
-	}
-	else {
-		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 	}
 	return bRet;
 }
@@ -910,6 +942,7 @@ BOOL ScsiPassThroughDirect(
 		return FALSE;
 	}
 #endif
+	LPBYTE lpCmd = (LPBYTE)lpCdb;
 	DWORD dwLength = sizeof(SCSI_PASS_THROUGH_DIRECT_WITH_BUFFER);
 	DWORD dwReturned = 0;
 	BOOL bRet = TRUE;
@@ -940,37 +973,23 @@ BOOL ScsiPassThroughDirect(
 			bNoSense = TRUE;
 		}
 #if defined(_WIN32)
-		if (swb.Sptd.ScsiStatus >= SCSISTAT_CHECK_CONDITION && !bNoSense) {
-			INT nLBA = 0;
-			if (swb.Sptd.Cdb[0] == 0x28 || swb.Sptd.Cdb[0] == 0xa8 || swb.Sptd.Cdb[0] == 0xad ||
-				swb.Sptd.Cdb[0] == 0xbe || swb.Sptd.Cdb[0] == 0xd8) {
-				nLBA = (swb.Sptd.Cdb[2] << 24) + (swb.Sptd.Cdb[3] << 16)
-					+ (swb.Sptd.Cdb[4] << 8) + swb.Sptd.Cdb[5];
-			}
+		CONST BYTE byStatus = swb.Sptd.ScsiStatus;
+#elif defined(__linux__)
+		CONST BYTE byStatus = swb.io_hdr.status;
+#elif defined(__APPLE__) && defined(__MACH__)
+		CONST BYTE byStatus = (BYTE)swb.taskStatus;
+#endif
+		if (byStatus >= SCSISTAT_CHECK_CONDITION && !bNoSense) {
 			if (bOutputMsg) {
+				INT nLBA = 0;
+				if (lpCmd[0] == 0x28 || lpCmd[0] == 0xa8 || lpCmd[0] == 0xad ||
+					lpCmd[0] == 0xbe || lpCmd[0] == 0xd8) {
+					nLBA = (lpCmd[2] << 24) + (lpCmd[3] << 16) + (lpCmd[4] << 8) + lpCmd[5];
+				}
 				OutputLog(standardError | fileMainError
 					, "\r" STR_LBA "[F:%s][L:%ld]\n\tOpcode: %#02x\n"
-					, nLBA, (UINT)nLBA, pszFuncName, lLineNum, swb.Sptd.Cdb[0]);
-				OutputScsiStatus(swb.Sptd.ScsiStatus);
-			}
-#elif defined(__linux__)
-		if (swb.io_hdr.status >= SCSISTAT_CHECK_CONDITION && !bNoSense) {
-			INT nLBA = 0;
-			if (swb.io_hdr.cmdp[0] == 0xa8 || swb.io_hdr.cmdp[0] == 0xad ||
-				swb.io_hdr.cmdp[0] == 0xbe || swb.io_hdr.cmdp[0] == 0xd8) {
-				nLBA = (swb.io_hdr.cmdp[2] << 24) + (swb.io_hdr.cmdp[3] << 16)
-					+ (swb.io_hdr.cmdp[4] << 8) + swb.io_hdr.cmdp[5];
-			}
-			if (bOutputMsg) {
-				OutputLog(standardError | fileMainError
-					, "\rLBA[%06d, %#07x]: [F:%s][L:%ld]\n\tOpcode: %#02x\n"
-					, nLBA, (UINT)nLBA, pszFuncName, lLineNum, swb.io_hdr.cmdp[0]);
-				OutputScsiStatus(swb.io_hdr.status);
-			}
-#elif defined(__APPLE__) && defined(__MACH__)
-		if (swb.taskStatus >= SCSISTAT_CHECK_CONDITION && !bNoSense) {
-#endif
-			if (bOutputMsg) {
+					, nLBA, (UINT)nLBA, pszFuncName, lLineNum, lpCmd[0]);
+				OutputScsiStatus(byStatus);
 				OutputSenseData(&swb.SenseData);
 			}
 			if (swb.SenseData.SenseKey == SCSI_SENSE_UNIT_ATTENTION) {
@@ -994,7 +1013,6 @@ BOOL ScsiPassThroughDirect(
 		FreeAndNull(range);
 #endif
 	}
-	LPBYTE lpCmd = (LPBYTE)lpCdb;
 	if (bRet && *byScsiStatus == SCSISTAT_GOOD && lpCmd[0] == SCSIOP_PLXTR_READ_CDDA) {
 		// Some adapters return good status with less data than requested
 #if defined(_WIN32)

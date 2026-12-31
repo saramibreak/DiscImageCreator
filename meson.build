@@ -96,6 +96,7 @@ executable(
     'DiscImageCreator/_external/libunshield/helper.c',
     'DiscImageCreator/_external/libunshield/libunshield.c',
     'DiscImageCreator/_external/libunshield/log.c',
+    'DiscImageCreator/_external/libunshield/setup.c',
     'DiscImageCreator/_external/ps3auth/auth_service.c',
     crypto_backend,
     'DiscImageCreator/_external/ps3auth/data_unwrap.c',

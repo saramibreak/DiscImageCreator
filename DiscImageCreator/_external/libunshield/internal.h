@@ -31,6 +31,7 @@ struct _Header
   int       index;
   uint8_t*  data;
   size_t    size;
+  size_t    string_end; /* just after the last NUL byte in data */
   int       major_version;
 
   /* shortcuts */
@@ -48,12 +49,15 @@ struct _Header
   StringBuffer* string_buffer;
 };
 
+typedef struct _UnshieldSetup UnshieldSetup;
+
 struct _Unshield
 {
   Header* header_list;
   char* filename_pattern;
   const UnshieldIoCallbacks* io_callbacks;
   void* io_userdata;
+  UnshieldSetup* setup; /* if the cabinets are in a single-file installer */
 };
 
 /*
@@ -71,6 +75,18 @@ void unshield_component_destroy(UnshieldComponent* self);
 UnshieldFileGroup* unshield_file_group_new(Header* header, uint32_t offset);
 void unshield_file_group_destroy(UnshieldFileGroup* self);
 
+/* Folder on the disc for files of this group that are stored next to the cabinet, or NULL */
+const char* unshield_file_group_folder(const UnshieldFileGroup* self);
+
+
+/*
+   Internal functions for single-file installers (setup.exe)
+ */
+
+bool unshield_setup_detect(Unshield* unshield, const char* filename);
+void* unshield_setup_fopen_for_reading(UnshieldSetup* self, int index, const char* suffix);
+void unshield_setup_destroy(UnshieldSetup* self);
+
 
 /*
    Helpers
@@ -79,13 +95,19 @@ void unshield_file_group_destroy(UnshieldFileGroup* self);
 char *unshield_get_base_directory_name(Unshield *unshield);
 long int unshield_get_path_max(Unshield* unshield);
 FILE* unshield_fopen_for_reading(Unshield* unshield, int index, const char* suffix);
+FILE* unshield_fopen_next_to_cabinet(Unshield* unshield, const char* folder, const char* directory, const char* name);
+FILE* unshield_fopen_on_disc(Unshield* unshield, const char* folder, const char* name);
 long long unshield_fsize(Unshield* unshield, FILE* file);
 bool unshield_read_common_header(uint8_t** buffer, CommonHeader* common);
 
 const char* unshield_get_utf8_string(Header* header, const void* buffer);
 const char* unshield_header_get_string(Header* header, uint32_t offset);
 uint8_t* unshield_header_get_buffer(Header* header, uint32_t offset);
+uint8_t* unshield_header_get_buffer_checked(Header* header, uint64_t offset, size_t need);
 char *unshield_get_last_path_separator(char *path);
+void unshield_report_missing_header(Unshield* unshield, int index);
+
+bool unshield_dos_to_tm(uint16_t dos_date, uint16_t dos_time, struct tm* tm);
 
 static inline void* unshield_fopen(Unshield* unshield, const char *filename, const char *modes)
 {

@@ -805,7 +805,7 @@ BOOL ReportKey(
 ) {
 	CDB::_REPORT_KEY cdb = {};
 	cdb.OperationCode = SCSIOP_REPORT_KEY;
-	if (IsValidPS3Drive(pDevice)) {
+	if (IsValidPS3Drive(pDevice) && keyFormat != DvdGetRpcKey) {
 		cdb.Reserved2[1] = 0xE0;
 	}
 	TWO_BYTE size;

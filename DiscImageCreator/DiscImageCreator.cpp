@@ -467,21 +467,15 @@ static int execForDumping(PEXEC_TYPE pExecType, PEXT_ARG pExtArg, _TCHAR* pszFul
 						else {
 #ifdef _WIN32
 							CONST size_t bufSize = 12;
-#else
-							CONST size_t bufSize = SIZE_OF_ARRAY(pDevice->drivepath) + 32;
-#endif
 							_TCHAR szBuf[bufSize] = {};
-#ifdef _WIN32
 							_sntprintf(szBuf, bufSize, _T("%c:\\*"), pDevice->byDriveLetter);
-#else
-							_sntprintf(szBuf, bufSize, _T("%s/*"), pDevice->drivepath);
-#endif
 							szBuf[4] = 0;
 							UINT64 uiDiscSize = 0;
 							bRet = GetDiscSize(szBuf, &uiDiscSize);
 							if (bRet && uiDiscSize > 8547991552) {
 								OutputLog(standardOut | fileDisc, "Detected disguised file size: %llu\n", uiDiscSize);
 							}
+#endif
 							bRet = ReadDVD(pExecType, pExtArg, pDevice, pDisc, pszFullPath, (INT)s_nStartLBA, (INT)s_nEndLBA, &hash);
 						}
 					}

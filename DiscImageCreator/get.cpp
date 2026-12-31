@@ -119,11 +119,24 @@ static FILE* GetAppUsedFilePointer(
 	return fp;
 }
 
+static VOID RemoveMultipleOrLastSpace(
+	LPCSTR pszSrc,
+	LPSTR pszDst,
+	size_t size
+) {
+	for (size_t src = 0, dst = 0; src < size; src++) {
+		if (pszSrc[src] == ' ' &&
+			(src == size - 1 || pszSrc[src + 1] == ' ' || pszSrc[src + 1] == '\0')) {
+			continue;
+		}
+		pszDst[dst++] = pszSrc[src];
+	}
+}
+
 BOOL GetDriveOffsetAuto(
 	PDEVICE pDevice,
 	LPINT lpDriveOffset
 ) {
-	BOOL bGetOffset = FALSE;
 	CONST _TCHAR* fname = _T("driveOffset.txt");
 	FILE* fpDrive = GetAppUsedFilePointer(fname, _tcslen(fname));
 	if (!fpDrive) {
@@ -131,24 +144,20 @@ BOOL GetDriveOffsetAuto(
 		return FALSE;
 	}
 
-	CHAR szTmpProduct[DRIVE_PRODUCT_ID_SIZE + 1] = {};
-	for (size_t src = 0, dst = 0; dst < DRIVE_PRODUCT_ID_SIZE; dst++) {
-		// remove multiple or last space
-		if (pDevice->szProductId[dst] == ' ') {
-			if (dst < DRIVE_PRODUCT_ID_SIZE - 1 &&
-				(pDevice->szProductId[dst + 1] == ' ' || pDevice->szProductId[dst + 1] == '\0')) {
-				continue;
-			}
-			else if (dst == DRIVE_PRODUCT_ID_SIZE - 1) {
-				continue;
-			}
-		}
-		szTmpProduct[src++] = pDevice->szProductId[dst];
-	}
+	CHAR szTmpVendor[DRIVE_VENDOR_ID_SIZE + 1] = {};
+	// Each name in the list is "vendor - product"
+	CHAR szTmpProduct[2 + DRIVE_PRODUCT_ID_SIZE + 1] = "- ";
+	RemoveMultipleOrLastSpace(pDevice->szVendorId, szTmpVendor, DRIVE_VENDOR_ID_SIZE);
+	RemoveMultipleOrLastSpace(pDevice->szProductId, &szTmpProduct[2], DRIVE_PRODUCT_ID_SIZE);
+	CONST size_t vendorLen = strlen(szTmpVendor);
+	CONST size_t productLen = strlen(szTmpProduct);
+
+	// 0: not found, 1: name contains the product, 2: same product, 3: same vendor and product
+	INT nMatch = 0;
 	LPCH pTrimBuf[4] = {};
 	CHAR lpBuf[1024] = {};
 
-	while ((fgets(lpBuf, sizeof(lpBuf), fpDrive))) {
+	while (nMatch < 3 && fgets(lpBuf, sizeof(lpBuf), fpDrive)) {
 		pTrimBuf[0] = strtok(lpBuf, "	"); // tab
 		for (INT nRoop = 1; nRoop < 4; nRoop++) {
 			pTrimBuf[nRoop] = strtok(NULL, "	"); // tab
@@ -156,14 +165,21 @@ BOOL GetDriveOffsetAuto(
 		if (pTrimBuf[0] == NULL || pTrimBuf[1] == NULL || pTrimBuf[2] == NULL || *pTrimBuf[0] == '\n') {
 			continue;
 		}
-		if (strstr(pTrimBuf[0], szTmpProduct) != NULL) {
+		INT nTmpMatch = 0;
+		CONST size_t nameLen = strlen(pTrimBuf[0]);
+		if (nameLen >= productLen && strcmp(pTrimBuf[0] + nameLen - productLen, szTmpProduct) == 0) {
+			nTmpMatch = strncmp(pTrimBuf[0], szTmpVendor, vendorLen) == 0 ? 3 : 2;
+		}
+		else if (strstr(pTrimBuf[0], &szTmpProduct[2]) != NULL) {
+			nTmpMatch = 1;
+		}
+		if (nTmpMatch > nMatch) {
+			nMatch = nTmpMatch;
 			*lpDriveOffset = atoi(pTrimBuf[1]);
-			bGetOffset = TRUE;
-			break;
 		}
 	}
 	fclose(fpDrive);
-	return bGetOffset;
+	return nMatch > 0;
 }
 
 // https://hima-tubusi.blogspot.com/2014/09/strtok.html
@@ -429,12 +445,12 @@ UINT GetFileSize(
 	return (UINT)ui64FileSize;
 }
 
+#ifdef _WIN32
 BOOL GetDiscSize(
 	LPTSTR path,
 	PUINT64 lpSize
 ) {
 	BOOL bRet = TRUE;
-#ifdef _WIN32
 	WIN32_FIND_DATA FindData;
 	HANDLE hFind = FindFirstFile(path, &FindData);
 	size_t len = _tcslen(path) - 1;
@@ -463,13 +479,9 @@ BOOL GetDiscSize(
 		bRet = FALSE;
 	}
 	FindClose(hFind);
-#else
-	// TODO
-	UNREFERENCED_PARAMETER(path);
-	UNREFERENCED_PARAMETER(lpSize);
-#endif
 	return bRet;
 }
+#endif
 
 WORD GetSizeOrWordForVolDesc(
 	LPBYTE lpBuf
