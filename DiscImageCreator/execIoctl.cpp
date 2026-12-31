@@ -231,7 +231,7 @@ static BOOL StorageGetMediaTypesEx(
 		SetLastError(EINVAL);
 		return FALSE;
 	}
-	if (!GetDiskSizeForLinux(pDevice, pDisc, pDiskSize)) {
+	if (!GetDiskSizeForUnix(pDevice, pDisc, pDiskSize)) {
 		return FALSE;
 	}
 	OutputDiscLog(
