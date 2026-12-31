@@ -445,12 +445,12 @@ UINT GetFileSize(
 	return (UINT)ui64FileSize;
 }
 
+#ifdef _WIN32
 BOOL GetDiscSize(
 	LPTSTR path,
 	PUINT64 lpSize
 ) {
 	BOOL bRet = TRUE;
-#ifdef _WIN32
 	WIN32_FIND_DATA FindData;
 	HANDLE hFind = FindFirstFile(path, &FindData);
 	size_t len = _tcslen(path) - 1;
@@ -479,13 +479,9 @@ BOOL GetDiscSize(
 		bRet = FALSE;
 	}
 	FindClose(hFind);
-#else
-	// TODO
-	UNREFERENCED_PARAMETER(path);
-	UNREFERENCED_PARAMETER(lpSize);
-#endif
 	return bRet;
 }
+#endif
 
 WORD GetSizeOrWordForVolDesc(
 	LPBYTE lpBuf
