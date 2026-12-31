@@ -33,6 +33,7 @@
 #include <IOKit/IOKitLib.h>
 #include <IOKit/scsi/SCSITaskLib.h>
 #include <IOKit/storage/IOStorageDeviceCharacteristics.h>
+#include <sys/disk.h>
 #define ENUM_DYLD_BOOL 1
 #include <mach-o/dyld.h>
 #endif

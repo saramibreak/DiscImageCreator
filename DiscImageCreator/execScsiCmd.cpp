@@ -1222,6 +1222,12 @@ BOOL ReadDriveInformation(
 #else
 	pDevice->uiMaxTransferLength = 65536;
 #endif
+#if defined(__APPLE__) && defined(__MACH__)
+	if (*pExecType == fd || *pExecType == disk) {
+		// There is no SCSI access for these commands
+		return TRUE;
+	}
+#endif
 	// 3rd: get drive vendor, product id here (because use IsValidPlextorDrive)
 	if (!Inquiry(pExecType, pExtArg, pDevice)) {
 		return FALSE;

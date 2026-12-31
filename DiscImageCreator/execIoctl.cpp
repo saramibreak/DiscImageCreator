@@ -24,9 +24,11 @@
 
 #if defined(__linux__)
 #include <sys/sysmacros.h>
+#endif
+#if !defined(_WIN32)
 // Well-known PC floppy formats. Windows fills the C/H/S fields of DISK_GEOMETRY
-// from the driver; Linux only exposes the total size and sector size (via
-// BLKGETSIZE64 / BLKSSZGET), so map the common sizes back to a realistic C/H/S
+// from the driver; Linux and macOS only expose the total size and sector size, so
+// map the common sizes back to a realistic C/H/S
 // purely so the logged geometry matches Windows. The dump itself relies only on
 // the total size and sector size (see ReadDisk/Read10), never on C/H/S.
 static const struct {
@@ -46,7 +48,7 @@ static const struct {
 	{  163840, F5_160_512,   40, 1,  8 }, // 5.25" 160KB
 };
 
-static void SetDiskGeometryForLinux(
+static void SetDiskGeometryForUnix(
 	DWORD64 u64DiskSize,
 	UINT uiSectorSize,
 	PDISK_GEOMETRY pGeom
@@ -74,12 +76,24 @@ static void SetDiskGeometryForLinux(
 // Windows reports floppy/disk geometry through IOCTL_DISK_GET_DRIVE_GEOMETRY(_EX),
 // which has no direct Linux equivalent. Use the generic block-device ioctls
 // instead: BLKGETSIZE64 returns the medium size in bytes and BLKSSZGET the
-// logical sector size. Those two values are all the dump needs.
-static BOOL GetDiskSizeForLinux(
+// logical sector size. Those two values are all the dump needs. On macOS,
+// DKIOCGETBLOCKCOUNT returns the number of sectors instead of the size.
+static BOOL GetDiskSizeForUnix(
 	PDEVICE pDevice,
 	PDISC pDisc,
 	PDWORD64 pDiskSize
 ) {
+#if defined(__APPLE__) && defined(__MACH__)
+	UINT uiSectorSize = 0;
+	DWORD64 u64SectorCnt = 0;
+	if (ioctl(pDevice->hDisk, DKIOCGETBLOCKSIZE, &uiSectorSize) == -1 || uiSectorSize == 0 ||
+		ioctl(pDevice->hDisk, DKIOCGETBLOCKCOUNT, &u64SectorCnt) == -1) {
+		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+		return FALSE;
+	}
+	*pDiskSize = u64SectorCnt * uiSectorSize;
+	pDisc->uiBytesPerSector = uiSectorSize;
+#else
 	if (ioctl(pDevice->hDevice, BLKGETSIZE64, pDiskSize) == -1) {
 		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 		return FALSE;
@@ -90,6 +104,39 @@ static BOOL GetDiskSizeForLinux(
 		return FALSE;
 	}
 	pDisc->uiBytesPerSector = (UINT)nSectorSize;
+#endif
+	return TRUE;
+}
+#endif
+
+#if defined(__APPLE__) && defined(__MACH__)
+// GetHandle only finds drives which can burn discs, so fd and disk read "/dev/rdisk4" instead
+BOOL GetDiskHandle(
+	PDEVICE pDevice
+) {
+	LPCSTR pszName = strrchr(pDevice->drivepath, '/');
+	pszName = pszName ? pszName + 1 : pDevice->drivepath;
+	if (*pszName == 'r') {
+		pszName++;
+	}
+	if (strncmp(pszName, "disk", 4) != 0 || !isdigit((unsigned char)pszName[4]) ||
+		pszName[strspn(pszName, "disk0123456789")] != '\0') {
+		OutputErrorString("Not found the disk: %s\n", pDevice->drivepath);
+		return FALSE;
+	}
+	// A handle which is opened before unmounting can become invalid
+	_TCHAR szBuf[_MAX_PATH] = {};
+	(void)_sntprintf(szBuf, SIZE_OF_ARRAY(szBuf), _T("diskutil unmountDisk %s > /dev/null"), pszName);
+	if (system(szBuf) != 0) {
+		OutputErrorString("Failed to unmount %s\n", pszName);
+		return FALSE;
+	}
+	(void)_sntprintf(szBuf, SIZE_OF_ARRAY(szBuf), _T("/dev/r%s"), pszName);
+	pDevice->hDisk = open(szBuf, O_RDONLY);
+	if (pDevice->hDisk == -1) {
+		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+		return FALSE;
+	}
 	return TRUE;
 }
 #endif
@@ -124,24 +171,17 @@ static BOOL DiskGetMediaTypes(
 		pDisc->uiBytesPerSector = geom[0].BytesPerSector;
 	}
 	return bRet;
-#elif defined(__linux__)
-	if (!GetDiskSizeForLinux(pDevice, pDisc, pDiskSize)) {
+#else
+	if (!GetDiskSizeForUnix(pDevice, pDisc, pDiskSize)) {
 		return FALSE;
 	}
 	DISK_GEOMETRY geom = {};
-	SetDiskGeometryForLinux(*pDiskSize, pDisc->uiBytesPerSector, &geom);
+	SetDiskGeometryForUnix(*pDiskSize, pDisc->uiBytesPerSector, &geom);
 	OutputDiscLog(
 		OUTPUT_DHYPHEN_PLUS_STR("DISK_GEOMETRY")
 		"CurrentMediaType\n");
 	OutputDiskGeometry(&geom, 1);
 	return TRUE;
-#else
-	// Floppy/disk dumping via disk-geometry ioctls is not supported on this
-	// platform (e.g. macOS).
-	UNREFERENCED_PARAMETER(pDevice);
-	UNREFERENCED_PARAMETER(pDisc);
-	UNREFERENCED_PARAMETER(pDiskSize);
-	return FALSE;
 #endif
 }
 
@@ -199,12 +239,41 @@ static BOOL StorageGetMediaTypesEx(
 		"\t            DiskSize: %llu (Bytes)\n", *pDiskSize);
 	return TRUE;
 #else
-	UNREFERENCED_PARAMETER(pDevice);
-	UNREFERENCED_PARAMETER(pDisc);
-	UNREFERENCED_PARAMETER(pDiskSize);
-	return FALSE;
+#if defined(__linux__)
+	// SG_IO always reads from the start of the disk, even if a partition or a logical volume is opened
+	struct stat st = {};
+	_TCHAR szDevice[_MAX_PATH] = {};
+	if (fstat(pDevice->hDevice, &st) == -1) {
+		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+		return FALSE;
+	}
+	(void)_sntprintf(szDevice, SIZE_OF_ARRAY(szDevice), _T("/sys/dev/block/%u:%u/device"), major(st.st_rdev), minor(st.st_rdev));
+	CONST BOOL bWholeDisk = PathFileExists(szDevice);
+#else
+	// "disk4s1" is a partition of "disk4"
+	LPCSTR pszName = strrchr(pDevice->drivepath, '/');
+	CONST BOOL bWholeDisk = strchr(strstr(pszName ? pszName : pDevice->drivepath, "disk") + 4, 's') == NULL;
+#endif
+	if (!bWholeDisk) {
+		OutputErrorString("%s isn't a whole disk. Please specify the whole disk\n", pDevice->drivepath);
+		SetLastError(EINVAL);
+		return FALSE;
+	}
+	if (!GetDiskSizeForUnix(pDevice, pDisc, pDiskSize)) {
+		return FALSE;
+	}
+	OutputDiscLog(
+		OUTPUT_DHYPHEN_PLUS_STR("DISK_GEOMETRY_EX")
+		"\t            DiskSize: %llu (Bytes)\n", *pDiskSize);
+	return TRUE;
 #endif
 }
+
+#if defined(__APPLE__) && defined(__MACH__)
+#define DISK_HANDLE(pDevice)	((pDevice)->hDisk)
+#else
+#define DISK_HANDLE(pDevice)	((pDevice)->hDevice)
+#endif
 
 // In a damaged file system, many directories can use the same cluster, and a directory can contain itself
 static BOOL IsUnreadCluster(
@@ -240,8 +309,8 @@ static BOOL ReadFileSystemSector(
 	LARGE_INTEGER seekPos;
 	seekPos.QuadPart = (LONGLONG)(ui64Sector * uiBytesPerSector);
 	DWORD dwBytesRead = 0;
-	if (!SetFilePointerEx(pDevice->hDevice, seekPos, NULL, FILE_BEGIN) ||
-		!ReadFile(pDevice->hDevice, lpBuf, uiReadSize, &dwBytesRead, 0)) {
+	if (!SetFilePointerEx(DISK_HANDLE(pDevice), seekPos, NULL, FILE_BEGIN) ||
+		!ReadFile(DISK_HANDLE(pDevice), lpBuf, uiReadSize, &dwBytesRead, 0)) {
 		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 		return FALSE;
 	}
@@ -331,6 +400,35 @@ static LPBYTE ReadFATDirectory(
 	return lpBuf;
 }
 
+#if defined(__APPLE__) && defined(__MACH__)
+static BOOL ReadDiskSectors(
+	PEXT_ARG pExtArg,
+	PDEVICE pDevice,
+	PDISC pDisc,
+	LPCTSTR szFnameAndExt,
+	LPBYTE lpBuf,
+	UINT uiBlkSize,
+	FILE* fp,
+	PHASH pHash
+) {
+	UINT uiTransferLen = pDevice->uiMaxTransferLength / pDisc->uiBytesPerSector;
+	CalcInit(pExtArg, &pHash->pHashChunk[pHash->uiIndex]);
+
+	for (UINT uiLBA = 0; uiLBA < uiBlkSize; uiLBA += uiTransferLen) {
+		uiTransferLen = min(uiTransferLen, uiBlkSize - uiLBA);
+		if (!ReadFileSystemSector(pDevice, uiLBA, lpBuf, pDisc->uiBytesPerSector, pDisc->uiBytesPerSector * uiTransferLen)) {
+			OutputErrorString("LBA %u: read error\n", uiLBA);
+			return FALSE;
+		}
+		WriteBufWithCalc(pExtArg, lpBuf, pDisc->uiBytesPerSector, uiTransferLen, fp, pHash);
+		OutputString("\rCreating bin (Block) %u/%u", uiLBA + uiTransferLen, uiBlkSize);
+	}
+	_tcsncpy(pHash->pHashChunk[pHash->uiIndex].szFnameAndExt, szFnameAndExt, SIZE_OF_ARRAY(pHash->pHashChunk[pHash->uiIndex].szFnameAndExt));
+	pHash->pHashChunk[pHash->uiIndex].ui64FileSize = (UINT64)uiBlkSize * pDisc->uiBytesPerSector;
+	OutputString("\n");
+	return TRUE;
+}
+#else
 static BOOL Read10(
 	PEXT_ARG pExtArg, 
 	PDEVICE pDevice,
@@ -385,6 +483,7 @@ static BOOL Read10(
 	OutputString("\n");
 	return TRUE;
 }
+#endif
 
 static BOOL ReadFATDirectoryRecord(
 	PDEVICE pDevice,
@@ -548,7 +647,7 @@ static BOOL ReadFileSystem(
 	BOOL bHfs = FALSE;
 	BOOL bSeeked = FALSE;
 	UINT uiFirstPartition = 0;
-	BOOL bRet = ReadFile(pDevice->hDevice, lpBuf, pDisc->uiBytesPerSector, &dwBytesRead, 0);
+	CONST BOOL bRet = ReadFile(DISK_HANDLE(pDevice), lpBuf, pDisc->uiBytesPerSector, &dwBytesRead, 0);
 	if (bRet) {
 		if (pDisc->uiBytesPerSector == dwBytesRead) {
 			if (IsFat(lpBuf)) {
@@ -577,7 +676,7 @@ static BOOL ReadFileSystem(
 			}
 			else if (IsDriverDescriptorRecord(lpBuf)) {
 				OutputFsDriveDescriptorRecord(lpBuf);
-				while (ReadFile(pDevice->hDevice, lpBuf, pDisc->uiBytesPerSector, &dwBytesRead, 0)) {
+				while (ReadFile(DISK_HANDLE(pDevice), lpBuf, pDisc->uiBytesPerSector, &dwBytesRead, 0)) {
 					if (pDisc->uiBytesPerSector == dwBytesRead) {
 						if (IsApplePartionMap(lpBuf)) {
 							OutputFsPartitionMap(lpBuf, &bHfs);
@@ -595,7 +694,7 @@ static BOOL ReadFileSystem(
 							if (bHfs && !bSeeked) {
 								LARGE_INTEGER seekPos;
 								seekPos.QuadPart = (LONGLONG)uiFirstPartition * pDisc->uiBytesPerSector;
-								if (!SetFilePointerEx(pDevice->hDevice, seekPos, NULL, FILE_BEGIN)) {
+								if (!SetFilePointerEx(DISK_HANDLE(pDevice), seekPos, NULL, FILE_BEGIN)) {
 									OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 									break;
 								}
@@ -618,7 +717,7 @@ static BOOL ReadFileSystem(
 	else {
 		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 	}
-	SetFilePointer(pDevice->hDevice, 0, NULL, FILE_BEGIN);
+	SetFilePointer(DISK_HANDLE(pDevice), 0, NULL, FILE_BEGIN);
 	return bRet;
 }
 
@@ -676,14 +775,18 @@ BOOL ReadDisk(
 			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 			return FALSE;
 		}
-#ifdef __linux__
+#ifndef _WIN32
 		// The first sector of a whole disk is usually a partition table, not a file system
 		if (*pExecType == fd)
 #endif
 		ReadFileSystem(pDevice, pDisc, lpBuf);
 		FlushLog();
 
+#if defined(__APPLE__) && defined(__MACH__)
+		bRet = ReadDiskSectors(pExtArg, pDevice, pDisc, szFnameAndExt, lpBuf, uiBlkSize, fp, pHash);
+#else
 		bRet = Read10(pExtArg, pDevice, pDisc, szFnameAndExt, lpBuf, uiBlkSize, fp, pHash);
+#endif
 		FreeAndNull(lpBuf);
 	}
 	else {
