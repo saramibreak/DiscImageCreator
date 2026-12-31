@@ -511,12 +511,18 @@ static BOOL ReadCDForRereadingSectorType1(
 		SetReadDiscCommand(pExtArg, pDevice, byTransferLength
 			, type, CDFLAG::_READ_CD::byte294, CDFLAG::_READ_CD::Raw, lpCmd, FALSE);
 
+		// Errors can be intentional if the disc is protected
+		const BOOL bProtected = pDisc->PROTECT.byExist != PROTECT_TYPE_CD::no;
 		for (UINT i = 0; i < pExtArg->uiMaxRereadNum; i++) {
 			for (INT m = 0; m < pDisc->MAIN.nC2ErrorCnt; m++) {
 				INT nLBA = pDisc->MAIN.lpAllLBAOfC2Error[m];
 				OutputString("\rNeed to reread sector: %6d", nLBA);
 				if (!ExecReadCD(pExtArg, pDevice, lpCmd, nLBA, lpBuf
 					, CD_RAW_SECTOR_WITH_C2_294_AND_SUBCODE_SIZE * (DWORD)byTransferLength, _T(__FUNCTION__), __LINE__)) {
+					if (!bProtected) {
+						lpAllLBAOfC2ErrorRemain[nC2ErrorCntRemain++] = nLBA;
+						OutputC2ErrorWithLBALog("reread[%03u]: failed\n", nLBA, i);
+					}
 					continue;
 				}
 				DWORD dwTmpCrc32 = 0;
@@ -612,6 +618,10 @@ static BOOL ReadCDForRereadingSectorType1(
 				}
 			}
 
+			// not only the last sector must be good
+			if (nC2ErrorCntRemain && !bProtected) {
+				bRet = RETURNED_EXIST_C2_ERROR;
+			}
 			if (nC2ErrorCntRemain) {
 				OutputLog(standardOut | fileC2Error, "\nRemains %d c2 error. Rereading times: %4u/%4u\n", nC2ErrorCntRemain, i + 1, pExtArg->uiMaxRereadNum);
 				if (!(i == pExtArg->uiMaxRereadNum - 1 && !pDisc->PROTECT.byExist)) {
