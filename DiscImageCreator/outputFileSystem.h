@@ -66,6 +66,7 @@ VOID OutputFsFileAllocationTable(
 
 VOID OutputFsFATLDirEntry(
 	LPBYTE lpBuf,
+	UINT uiBufSize,
 	LPUINT i,
 	_TCHAR* pTab
 );

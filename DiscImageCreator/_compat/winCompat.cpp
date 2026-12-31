@@ -784,7 +784,7 @@ off64_t SetFilePointerEx(int fd, LARGE_INTEGER pos, void* a, int origin)
 {
 	UNREFERENCED_PARAMETER(a);
 	off64_t ofs = pos.QuadPart;
-	return lseek64(fd, ofs, origin);
+	return lseek64(fd, ofs, origin) != -1 ? TRUE : FALSE;
 }
 #elif defined(__APPLE__) && defined(__MACH__)
 // https://developer.apple.com/library/archive/documentation/DeviceDrivers/Conceptual/WorkingWithSAM/WWS_SAMDevInt/WWS_SAM_DevInt.html#//apple_ref/doc/uid/TP30000387-SW1

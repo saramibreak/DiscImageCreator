@@ -661,18 +661,37 @@ typedef struct _MDS_DPM_BLK {
 #pragma warning(pop)
 #endif
 
+// The clusters of the directories which are already in the log
+typedef struct {
+	LPUINT pCluster;
+	size_t uiCnt;
+	size_t uiMax;
+} READ_CLUSTERS, *PREAD_CLUSTERS;
+
+// 65536 entries
+#define FAT_MAX_DIRECTORY_SIZE	(65536 * 32)
+
 typedef struct _FAT {
 	BYTE SecPerClus;
 	BYTE padding;
 	WORD RootEntCnt;
 	UINT RootDirStartSector;
 	UINT DataStartSector;
+	UINT FatStartSector;
+	UINT CountofClusters;
+	UINT RootDirCluster;	// 0: FAT12 or FAT16
+	UINT uiFatBits;
+	READ_CLUSTERS readClusters;
 } FAT, *PFAT;
 
 typedef struct _EXFAT {
 	UINT ClusterHeapOffset;
 	UINT SectorsPerClusterShift;
 	UINT DirStartSector;
+	UINT FatOffset;
+	UINT ClusterCount;
+	UINT RootDirCluster;
+	READ_CLUSTERS readClusters;
 } EXFAT, * PEXFAT;
 
 // https://docs.microsoft.com/en-us/windows/win32/menurc/vs-versioninfo
