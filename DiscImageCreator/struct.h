@@ -290,6 +290,13 @@ typedef struct _DEVICE {
 	} FEATURE, *PFEATURE;
 } DEVICE, *PDEVICE;
 
+// Where a sector with C2 errors is written
+typedef struct {
+	INT nLBA;
+	LONG lMain;
+	LONG lC2;	// -1: not written
+} C2_ERROR_POS, *PC2_ERROR_POS;
+
 // Don't define value of BYTE(1byte) or SHOUT(2byte) before CDROM_TOC structure
 // Because Paragraph Boundary (under 4bit of start address of buffer must 0)
 // reference
@@ -338,6 +345,8 @@ typedef struct _DISC {
 		LPDWORD lpAllSectorCrc32;
 		LPINT lpAllLBAOfC2Error;
 		INT nC2ErrorCnt;
+		PC2_ERROR_POS lpC2ErrorPos;
+		INT nC2ErrorPosCnt;
 		LPINT lp1stLBAListCanDescrambled;
 		LPINT lpLastLBAListCanDescrambled;
 	} MAIN;

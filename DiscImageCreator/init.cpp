@@ -33,6 +33,11 @@ BOOL InitC2(
 		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 		return FALSE;
 	}
+	(*pDisc)->MAIN.lpC2ErrorPos = (PC2_ERROR_POS)calloc(dwAllocSize, sizeof(C2_ERROR_POS));
+	if (!(*pDisc)->MAIN.lpC2ErrorPos) {
+		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+		return FALSE;
+	}
 	return TRUE;
 }
 
@@ -432,6 +437,7 @@ VOID TerminateC2(
 ) {
 	FreeAndNull((*pDisc)->MAIN.lpAllSectorCrc32);
 	FreeAndNull((*pDisc)->MAIN.lpAllLBAOfC2Error);
+	FreeAndNull((*pDisc)->MAIN.lpC2ErrorPos);
 }
 
 VOID TerminateLBAPerTrack(
