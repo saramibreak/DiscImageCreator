@@ -62,7 +62,7 @@
 #define HAVE_ICONV 1
 
 /* Defined if we should use our own MD5 routines. */
-#define USE_OUR_OWN_MD5 0
+#define USE_OUR_OWN_MD5 1
 
 /* Version number of package */
 #define VERSION "1.8.0"
