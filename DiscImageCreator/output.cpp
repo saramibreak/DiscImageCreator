@@ -2567,6 +2567,32 @@ VOID OutputIntentionalSubchannel(
 
 }
 
+VOID OutputVolDescUtf16LE(
+	const BYTE* src,
+	size_t units
+) {
+	size_t n = 0;
+	while (n < units) {
+		const UINT16 unit = ReadUtf16LE(src + n * 2U);
+		if (unit != 0 && unit < 0x80U) {
+			OutputVolDescLog("%c", (INT)unit);
+			n++;
+			continue;
+		}
+		const size_t count = (unit >= 0xd800U && unit <= 0xdbffU && n + 1U < units) ? 2U : 1U;
+		_TCHAR text[5] = {};
+		if (Utf16LEToText(src + n * 2U, count, text, SIZE_OF_ARRAY(text))) {
+			OutputVolDescLog("%s", text);
+			n += count;
+		}
+		else {
+			// Preserve the raw unit when a surrogate pair is split or invalid.
+			OutputVolDescLog("\\u%04x", (UINT)unit);
+			n++;
+		}
+	}
+}
+
 VOID OutputLastErrorNumAndString(
 	LPCTSTR pszFuncName,
 	LONG lLineNum

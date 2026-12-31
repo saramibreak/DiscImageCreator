@@ -66,10 +66,23 @@ UINT16 ReadUtf16LE(
 	const BYTE* p
 );
 
+size_t GetUtf16LELength(
+	const BYTE* src,
+	size_t maxUnits
+);
+
 BOOL Utf16LEToWide(
 	const BYTE* src,
 	size_t count,
 	LPWCH dst,
+	size_t capacity
+);
+
+// UTF-8, or wide characters in a UNICODE build
+BOOL Utf16LEToText(
+	const BYTE* src,
+	size_t count,
+	_TCHAR* dst,
 	size_t capacity
 );
 
