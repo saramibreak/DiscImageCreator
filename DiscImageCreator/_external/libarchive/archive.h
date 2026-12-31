@@ -365,6 +365,7 @@ typedef const char *archive_passphrase_callback(struct archive *,
 #define	ARCHIVE_FORMAT_CPIO_SVR4_CRC		(ARCHIVE_FORMAT_CPIO | 5)
 #define	ARCHIVE_FORMAT_CPIO_AFIO_LARGE		(ARCHIVE_FORMAT_CPIO | 6)
 #define	ARCHIVE_FORMAT_CPIO_PWB			(ARCHIVE_FORMAT_CPIO | 7)
+#define	ARCHIVE_FORMAT_CPIO_SVR4_CRC_SWUPDATE	(ARCHIVE_FORMAT_CPIO | 8)
 #define	ARCHIVE_FORMAT_SHAR			0x20000
 #define	ARCHIVE_FORMAT_SHAR_BASE		(ARCHIVE_FORMAT_SHAR | 1)
 #define	ARCHIVE_FORMAT_SHAR_DUMP		(ARCHIVE_FORMAT_SHAR | 2)
@@ -1146,7 +1147,11 @@ __LA_DECL void		 archive_set_error(struct archive *, int _err,
 			    const char *fmt, ...) __LA_PRINTF(3, 4);
 __LA_DECL void		 archive_copy_error(struct archive *dest,
 			    struct archive *src);
+#if ARCHIVE_VERSION_NUMBER < 4000000
 __LA_DECL int		 archive_file_count(struct archive *);
+#else
+__LA_DECL la_int64_t	 archive_file_count(struct archive *);
+#endif
 
 /*
  * ARCHIVE_MATCH API
