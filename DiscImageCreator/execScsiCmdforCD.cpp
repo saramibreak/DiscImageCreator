@@ -258,7 +258,6 @@ static BOOL ProcessReadCD(
 			!IsValidIntentionalC2error(pDisc, pDiscPerSector, nLBA, GetC2ErrorFileIdx(pExtArg, pDisc, nLBA)) &&
 			!pDiscPerSector->bLibCrypt && !pDiscPerSector->bSecuRom) {
 			FlushDriveCache(pExtArg, pDevice, nLBA);
-//			SynchronizeCache(pExtArg, pDevice);
 			pDisc->SUB.nCorruptCrcH = 0;
 			pDisc->SUB.nCorruptCrcL = 0;
 		}
@@ -274,7 +273,7 @@ static BOOL ProcessReadCD(
 			if (pDiscPerSector->data.next != NULL && 1 <= pExtArg->uiSubAddionalNum) {
 				memcpy(pDiscPerSector->data.next, pDiscPerSector->data.current + pDevice->TRANSFER.uiBufLen, pDevice->TRANSFER.uiBufLen);
 				AlignRowSubcode(pDiscPerSector->subcode.next, pDiscPerSector->data.next + pDevice->TRANSFER.uiBufSubOffset);
-					
+
 				if ((pExtArg->byC2 || pExtArg->byC2New) && pDevice->FEATURE.byC2ErrorData) {
 					if (IsPlextor712OrNewer(pDevice)) {
 						bRet = ContainsC2Error(pDevice, pDisc, 1, CD_RAW_READ_C2_294_SIZE, pDiscPerSector->data.next, &pDiscPerSector->uiC2errorNum, nLBA, TRUE);
@@ -701,12 +700,19 @@ static BOOL ReadCDForRereadingSectorType2(
 	INT nEndLBA
 ) {
 	BOOL bRet = TRUE;
-	DWORD dwTransferLen = pDevice->uiMaxTransferLength / CD_RAW_SECTOR_WITH_C2_294_AND_SUBCODE_SIZE;
-	DWORD dwTransferLenBak = dwTransferLen;
+	UINT uiTransferLen = pDevice->uiMaxTransferLength / CD_RAW_SECTOR_WITH_C2_294_AND_SUBCODE_SIZE;
+	CONST UINT uiTransferLenBak = uiTransferLen;
+	CONST UINT uiTransferBytes = uiTransferLen * CD_RAW_SECTOR_WITH_C2_294_AND_SUBCODE_SIZE;
+	if (uiTransferBytes == 0 || pExtArg->uiMaxRereadNum == 0 ||
+		pExtArg->uiMaxRereadNum > UINT_MAX / uiTransferBytes) {
+		OutputLog(standardError, "Invalid buffer size for rereading sectors.\n");
+		return FALSE;
+	}
+	CONST UINT uiBufSize = uiTransferBytes * pExtArg->uiMaxRereadNum;
 	LPBYTE pBufMain = NULL;
 	LPBYTE lpBufMain = NULL;
 	if (!GetAlignedCallocatedBuffer(pDevice, &pBufMain,
-		dwTransferLen * CD_RAW_SECTOR_WITH_C2_294_AND_SUBCODE_SIZE * pExtArg->uiMaxRereadNum, &lpBufMain, _T(__FUNCTION__), __LINE__)) {
+		uiBufSize, &lpBufMain, _T(__FUNCTION__), __LINE__)) {
 		return FALSE;
 	}
 	LPBYTE pBufC2 = NULL;
@@ -717,26 +723,26 @@ static BOOL ReadCDForRereadingSectorType2(
 	LPUINT* lpContainsC2 = NULL;
 	try {
 		if (!GetAlignedCallocatedBuffer(pDevice, &pBufC2,
-			dwTransferLen * CD_RAW_SECTOR_WITH_C2_294_AND_SUBCODE_SIZE * pExtArg->uiMaxRereadNum, &lpBufC2, _T(__FUNCTION__), __LINE__)) {
+			uiBufSize, &lpBufC2, _T(__FUNCTION__), __LINE__)) {
 			throw FALSE;
 		}
-		if (NULL == (lpRereadSector = (LPBYTE*)calloc(dwTransferLen, sizeof(LPBYTE)))) {
+		if (NULL == (lpRereadSector = (LPBYTE*)calloc(uiTransferLen, sizeof(LPBYTE)))) {
 			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 			throw FALSE;
 		}
-		if (NULL == (lpCrc32RereadSector = (LPDWORD*)calloc(dwTransferLen, sizeof(LPDWORD)))) {
+		if (NULL == (lpCrc32RereadSector = (LPDWORD*)calloc(uiTransferLen, sizeof(LPDWORD)))) {
 			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 			throw FALSE;
 		}
-		if (NULL == (lpRepeatedNum = (LPUINT*)calloc(dwTransferLen, sizeof(LPUINT)))) {
+		if (NULL == (lpRepeatedNum = (LPUINT*)calloc(uiTransferLen, sizeof(LPUINT)))) {
 			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 			throw FALSE;
 		}
-		if (NULL == (lpContainsC2 = (LPUINT*)calloc(dwTransferLen, sizeof(LPUINT)))) {
+		if (NULL == (lpContainsC2 = (LPUINT*)calloc(uiTransferLen, sizeof(LPUINT)))) {
 			OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 			throw FALSE;
 		}
-		for (DWORD a = 0; a < dwTransferLen; a++) {
+		for (UINT a = 0; a < uiTransferLen; a++) {
 			if (NULL == (lpRereadSector[a] = (LPBYTE)calloc(CD_RAW_SECTOR_SIZE * pExtArg->uiMaxRereadNum, sizeof(BYTE)))) {
 				OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
 				throw FALSE;
@@ -754,7 +760,7 @@ static BOOL ReadCDForRereadingSectorType2(
 				throw FALSE;
 			}
 		}
-		SetReadDiscCommand(pExtArg, pDevice, (BYTE)dwTransferLen
+		SetReadDiscCommand(pExtArg, pDevice, (BYTE)uiTransferLen
 			, type, CDFLAG::_READ_CD::byte294, CDFLAG::_READ_CD::Raw, lpCmd, FALSE);
 
 		INT nLBA = nStartLBA;
@@ -763,20 +769,20 @@ static BOOL ReadCDForRereadingSectorType2(
 		while (nLBA < nLastLBA) {
 			OutputString("\rRewrited img (LBA) %6d/%6d", nLBA, pDisc->SCSI.nAllLength - 1);
 			INT idx = 0;
-			if (nLastLBA - nLBA < (INT)dwTransferLen) {
-				dwTransferLen = (DWORD)(nLastLBA - nLBA);
-				lpCmd[9] = (BYTE)dwTransferLen;
+			if (nLastLBA - nLBA < (INT)uiTransferLen) {
+				uiTransferLen = (UINT)(nLastLBA - nLBA);
+				lpCmd[9] = (BYTE)uiTransferLen;
 			}
 			for (UINT i = 0; i < pExtArg->uiMaxRereadNum; i++) {
 				if (!ExecReadCD(pExtArg, pDevice, lpCmd, nLBA, lpBufMain
-					, CD_RAW_SECTOR_WITH_C2_294_AND_SUBCODE_SIZE * dwTransferLen, _T(__FUNCTION__), __LINE__)) {
+					, CD_RAW_SECTOR_WITH_C2_294_AND_SUBCODE_SIZE * uiTransferLen, _T(__FUNCTION__), __LINE__)) {
 					throw FALSE;
 				}
 				if (!ExecReadCD(pExtArg, pDevice, lpCmd, nLBA + 1, lpBufC2
-					, CD_RAW_SECTOR_WITH_C2_294_AND_SUBCODE_SIZE * dwTransferLen, _T(__FUNCTION__), __LINE__)) {
+					, CD_RAW_SECTOR_WITH_C2_294_AND_SUBCODE_SIZE * uiTransferLen, _T(__FUNCTION__), __LINE__)) {
 					throw FALSE;
 				}
-				for (DWORD k = 0; k < dwTransferLen; k++) {
+				for (UINT k = 0; k < uiTransferLen; k++) {
 					OutputC2ErrorWithLBALog("crc32", nLBA - pDisc->MAIN.nOffsetStart + (INT)k);
 					DWORD dwTmpCrc32 = 0;
 					GetCrc32(&dwTmpCrc32, lpBufMain + CD_RAW_SECTOR_WITH_C2_294_AND_SUBCODE_SIZE * k, CD_RAW_SECTOR_SIZE);
@@ -834,7 +840,7 @@ static BOOL ReadCDForRereadingSectorType2(
 				}
 			}
 
-			for (DWORD q = 0; q < dwTransferLen; q++) {
+			for (UINT q = 0; q < uiTransferLen; q++) {
 				if (lpRepeatedNum[q]) {
 					UINT uiMaxNum = lpRepeatedNum[q][0];
 					UINT uiMaxC2 = lpContainsC2[q][0];
@@ -863,7 +869,7 @@ static BOOL ReadCDForRereadingSectorType2(
 								// Write track to scrambled again
 								WriteMainChannel(pExecType, pExtArg, pDisc, &lpRereadSector[q][CD_RAW_SECTOR_SIZE * l], nLBA, fpImg);
 								fseek(fpC2, CD_RAW_READ_C2_294_SIZE * (LONG)nLBA/* - (pDisc->MAIN.nCombinedOffset / 8)*/, SEEK_SET);
-								if (q + 1 < dwTransferLen) {
+								if (q + 1 < uiTransferLen) {
 									fwrite(&lpRereadSector[q + 1][CD_RAW_SECTOR_SIZE * l] + pDevice->TRANSFER.uiBufC2Offset, sizeof(BYTE), CD_RAW_READ_C2_294_SIZE, fpC2);
 								}
 #if 0
@@ -879,8 +885,8 @@ static BOOL ReadCDForRereadingSectorType2(
 					}
 				}
 			}
-			nLBA += (INT)dwTransferLen;
-			for (DWORD r = 0; r < dwTransferLen; r++) {
+			nLBA += (INT)uiTransferLen;
+			for (UINT r = 0; r < uiTransferLen; r++) {
 				for (INT p = 0; p < idx; p++) {
 					if (lpRereadSector[r]) {
 						lpRereadSector[r][p] = 0;
@@ -904,7 +910,7 @@ static BOOL ReadCDForRereadingSectorType2(
 	}
 	FreeAndNull(pBufMain);
 	FreeAndNull(pBufC2);
-	for (DWORD r = 0; r < dwTransferLenBak; r++) {
+	for (UINT r = 0; r < uiTransferLenBak; r++) {
 		FreeAndNull(lpRereadSector[r]);
 		FreeAndNull(lpCrc32RereadSector[r]);
 		FreeAndNull(lpRepeatedNum[r]);
@@ -1207,7 +1213,7 @@ BOOL ReadCDAll(
 		pDiscPerSector->byTrackNum = pDisc->SCSI.toc.FirstTrack;
 		INT n1stLBAForSub = 0;
 		INT n1stLBA = pDisc->MAIN.nOffsetStart;
-		INT nLastLBA =  pDisc->SCSI.nAllLength + pDisc->MAIN.nOffsetEnd;
+		INT nLastLBA = pDisc->SCSI.nAllLength + pDisc->MAIN.nOffsetEnd;
 		INT nLBA = n1stLBA;
 
 		if (pExtArg->byPre) {
@@ -2224,7 +2230,7 @@ BOOL ReadCDPartial(
 		if (pDisc->PROTECT.byExist == laserlock && pExtArg->uiSkipSectors2 != 0) {
 			bForceSkip2 = FALSE;
 		}
-		
+
 		while (n1stLBA < nLastLBA) {
 			pDiscPerSector->bReturnCode = ProcessReadCD(pExecType, pExtArg, pDevice, pDisc, pDiscPerSector, lpCmd, nLBA);
 			if (pDiscPerSector->bReturnCode == RETURNED_EXIST_C2_ERROR) {
@@ -2232,7 +2238,7 @@ BOOL ReadCDPartial(
 				// C2 error points the current LBA - 1 (offset?)
 				OutputLog(standardError | fileC2Error,
 					" LBA[%06d], LBA translation to SCM address in hex[%#x], LBA in C2 file[%#x] Detected C2 error %u bit\n"
-					, nLBA, (UINT)(nLBA * CD_RAW_SECTOR_SIZE), (UINT)(nLBA* CD_RAW_READ_C2_294_SIZE), pDiscPerSector->uiC2errorNum);
+					, nLBA, (UINT)(nLBA * CD_RAW_SECTOR_SIZE), (UINT)(nLBA * CD_RAW_READ_C2_294_SIZE), pDiscPerSector->uiC2errorNum);
 				if ((pExtArg->byC2 || pExtArg->byC2New) && pDevice->FEATURE.byC2ErrorData) {
 					if (!(IsValidIntentionalC2error(pDisc, pDiscPerSector, nLBA, GetC2ErrorFileIdx(pExtArg, pDisc, nLBA)))) {
 						pDisc->MAIN.lpAllLBAOfC2Error[pDisc->MAIN.nC2ErrorCnt++] = nLBA;
@@ -2982,7 +2988,7 @@ BOOL ReadCDForTages(
 				break;
 			}
 			memcpy(lpBadSectorLBA, lpBadSectorList, sizeof(INT) * dwAllocSize);
-			ZeroMemory(lpBadSectorList, sizeof(INT)* dwAllocSize);
+			ZeroMemory(lpBadSectorList, sizeof(INT) * dwAllocSize);
 			nBadSectorNumIdx = 0;
 		} while (nBadSectorCnt > 0);
 
@@ -3195,7 +3201,7 @@ BOOL ReadCDOutOfRange(
 	if (pDisc->SCSI.by1stMultiSessionTrkNum) {
 		SetReadDiscCommand(pExtArg, pDevice, 2
 			, CDFLAG::_READ_CD::All, CDFLAG::_READ_CD::NoC2, CDFLAG::_READ_CD::Pack, lpCmd, FALSE);
-		
+
 		if (pDisc->SCSI.toc.TrackData[pDisc->SCSI.by1stMultiSessionTrkNum - 1].Control & AUDIO_DATA_TRACK) {
 			_tcsncpy(ext, _T(".scm"), SIZE_OF_ARRAY(ext));
 		}
@@ -3338,7 +3344,7 @@ BOOL ReadCDOutOfRange(
 				}
 			}
 		}
-		
+
 		// 2nd session lead-out
 		CONST _TCHAR appendNameA2[36] = _T(" (Lead-out)(Track AA)(Session 2)");
 		SetReadDiscCommand(pExtArg, pDevice, 1
@@ -3623,7 +3629,7 @@ BOOL ReadCDOutOfRange(
 			AlignRowSubcode(pDiscPerSector->subcode.next, &aBuf[CD_RAW_SECTOR_WITH_SUBCODE_SIZE + CD_RAW_SECTOR_SIZE]);
 
 			FixSubChannel(pExecType, pExtArg, pDevice, pDisc, pDiscPerSector, ++n1stLeadinLBA, &bReread, FALSE);
-	
+
 			memcpy(lpSubcode, pDiscPerSector->subcode.current, CD_RAW_READ_SUBCODE_SIZE);
 			memcpy(lpSubcodeNext, pDiscPerSector->subcode.next, CD_RAW_READ_SUBCODE_SIZE);
 		}
