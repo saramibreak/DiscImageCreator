@@ -293,8 +293,9 @@ extern _LOG_FILE g_LogFile;
 #define FcloseAndNull(fp) \
 { \
 	if ((fp)) { \
-		fclose((fp)); \
+		FILE* fpClose = (fp); \
 		(fp) = NULL; \
+		CloseFile(fpClose); \
 	} \
 }
 
@@ -321,6 +322,12 @@ FILE* CreateOrOpenFile(
 FILE* OpenProgrammabledFile(
 	LPCTSTR pszFname,
 	LPCTSTR pszMode
+);
+
+extern BOOL g_bFileError;
+
+VOID CloseFile(
+	FILE* fp
 );
 
 VOID WriteCcdForDisc(

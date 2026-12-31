@@ -537,11 +537,14 @@ int CopyFile(const char* srcFile, const char* dstFile, int flag)
 			fclose(fpW);
 			return FALSE;
 		}
-		fwrite(buf, sizeof(unsigned char), readsize, fpW);
+		if (fwrite(buf, sizeof(unsigned char), readsize, fpW) != readsize) {
+			(void)fclose(fpR);
+			(void)fclose(fpW);
+			return FALSE;
+		}
 	}
 	fclose(fpR);
-	fclose(fpW);
-	return TRUE;
+	return fclose(fpW) == 0;
 }
 
 int _fseeki64(FILE* fp, LONGLONG ofs, int origin)

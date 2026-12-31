@@ -896,6 +896,22 @@ BOOL XmlWriteEndDocument(
 }
 #endif
 
+#ifndef _WIN32
+static VOID SaveDatFile(
+	XMLDocument* pDocument,
+	LPCSTR pszPath
+) {
+	FILE* fp = fopen(pszPath, "w");
+	if (!fp) {
+		OutputLastErrorNumAndString(_T(__FUNCTION__), __LINE__);
+		g_bFileError = TRUE;
+		return;
+	}
+	(void)pDocument->SaveFile(fp);
+	FcloseAndNull(fp);
+}
+#endif
+
 BOOL ReadWriteDat(
 	PEXEC_TYPE pExecType,
 	PEXT_ARG pExtArg,
@@ -1250,8 +1266,8 @@ BOOL ReadWriteDat(
 	szDatPath[_MAX_PATH - 1] = 0;
 	szDatPathSuppl[_MAX_PATH - 1] = 0;
 
-	xmlWriter.SaveFile(szDatPath);
-	xmlWriterSuppl.SaveFile(szDatPathSuppl);
+	SaveDatFile(&xmlWriter, szDatPath);
+	SaveDatFile(&xmlWriterSuppl, szDatPathSuppl);
 #endif
 	return TRUE;
 }
