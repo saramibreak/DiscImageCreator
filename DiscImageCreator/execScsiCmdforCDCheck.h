@@ -100,15 +100,6 @@ BOOL ReadGDForCheckingSubQAdr(
 	PDISC_PER_SECTOR pDiscPerSector
 );
 
-#ifdef _WIN32
-typedef PSP_FILE_CALLBACK MY_PSP_FILE_CALLBACK;
-#else
-typedef unsigned int (*MY_PSP_FILE_CALLBACK)(
-    void* Context,
-    unsigned int Notification,
-    uintptr_t Param1,
-    uintptr_t Param2
-    );
 // where the cabinet is on the disc; read with the drive, there is no path to it
 typedef struct {
 	PEXEC_TYPE pExecType;
@@ -119,6 +110,27 @@ typedef struct {
 	INT nLBA;
 	UINT uiLeft;
 } CAB_ON_DISC, *PCAB_ON_DISC;
+// the same for InstallShield cabinets, which can be several files
+typedef struct {
+	CAB_ON_DISC cab; // nLBA and uiLeft: what lpBuf holds
+	PDISC pDisc;
+} ISC_ON_DISC, *PISC_ON_DISC;
+
+typedef struct {
+	FILE* fp; // extracted file, NULL for a cabinet
+	INT nIdx;
+	long int lPos;
+} ISC_FILE, *PISC_FILE;
+
+#ifdef _WIN32
+typedef PSP_FILE_CALLBACK MY_PSP_FILE_CALLBACK;
+#else
+typedef unsigned int (*MY_PSP_FILE_CALLBACK)(
+    void* Context,
+    unsigned int Notification,
+    uintptr_t Param1,
+    uintptr_t Param2
+    );
 int MySetupIterateCabinetA(
 	const char* cabinetFile,
 	PCAB_ON_DISC pCab,
